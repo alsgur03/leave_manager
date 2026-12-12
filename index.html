@@ -79,32 +79,49 @@
       padding: 14px;
     }
 
-    .to-control {
+    /* 상단 인원수 & 휴가/외출•외박 TO 조절 */
+    .to-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .to-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
+      background: #0b111d;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 12px;
     }
 
-    .to-label {
+    .to-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .to-name {
       font-size: 13px;
-      color: #d1d5db;
-      font-weight: 600;
+      font-weight: 700;
+      color: #f3f4f6;
     }
 
-    .to-sub {
+    .to-calc-pill {
       font-size: 11px;
-      color: var(--text-muted);
-      margin-top: 2px;
+      font-weight: 600;
+      color: var(--accent-green);
+      background: rgba(16, 185, 129, 0.12);
+      padding: 2px 7px;
+      border-radius: 999px;
     }
 
     .stepper {
       display: flex;
       align-items: center;
-      gap: 10px;
-      background: #0b111d;
-      padding: 4px 8px;
-      border-radius: 10px;
-      border: 1px solid var(--border-subtle);
+      gap: 6px;
     }
 
     .stepper button {
@@ -114,7 +131,7 @@
       border-radius: 6px;
       background: #1f2937;
       color: var(--text-main);
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -123,12 +140,32 @@
       background: #374151;
     }
 
-    .stepper span {
-      min-width: 34px;
-      text-align: center;
+    .num-input-wrap {
+      display: flex;
+      align-items: center;
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      padding: 0 6px;
+    }
+
+    .num-input-wrap input {
+      width: 44px;
+      height: 28px;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 14px;
       font-weight: 700;
-      font-size: 15px;
-      color: var(--accent-green);
+      text-align: right;
+      outline: none;
+    }
+
+    .num-input-wrap span {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-left: 2px;
+      font-weight: 600;
     }
 
     .paste-header {
@@ -427,15 +464,50 @@
       <span class="security-badge">🔒 서버 전송 없음 · 내 기기 저장</span>
     </div>
 
-    <div class="card to-control">
-      <div>
-        <div class="to-label">최대 출타 가능 TO (일일 제한)</div>
-        <div class="to-sub">설정 인원 이상 출타 시 '신청 불가능' 표시</div>
+    <!-- 상단 TO 설정: 인원수 / 휴가 / 외출•외박 -->
+    <div class="card to-grid">
+      <div class="to-row">
+        <div class="to-title-wrap">
+          <span class="to-name">인원수</span>
+        </div>
+        <div class="stepper">
+          <button type="button" onclick="stepHeadcount(-1)">-</button>
+          <div class="num-input-wrap">
+            <input id="headcountInput" type="number" min="1" max="999" value="30" oninput="onHeadcountInput()" />
+            <span>명</span>
+          </div>
+          <button type="button" onclick="stepHeadcount(1)">+</button>
+        </div>
       </div>
-      <div class="stepper">
-        <button type="button" onclick="changeTo(-1)">-</button>
-        <span id="maxToDisplay">3명</span>
-        <button type="button" onclick="changeTo(1)">+</button>
+
+      <div class="to-row">
+        <div class="to-title-wrap">
+          <span class="to-name">휴가</span>
+          <span class="to-calc-pill" id="leaveToPill">TO 6명</span>
+        </div>
+        <div class="stepper">
+          <button type="button" onclick="stepPercent('LEAVE', -5)">-</button>
+          <div class="num-input-wrap">
+            <input id="leavePctInput" type="number" min="0" max="100" value="20" oninput="onPercentInput('LEAVE')" />
+            <span>%</span>
+          </div>
+          <button type="button" onclick="stepPercent('LEAVE', 5)">+</button>
+        </div>
+      </div>
+
+      <div class="to-row">
+        <div class="to-title-wrap">
+          <span class="to-name">외출•외박</span>
+          <span class="to-calc-pill" id="passToPill">TO 3명</span>
+        </div>
+        <div class="stepper">
+          <button type="button" onclick="stepPercent('PASS', -5)">-</button>
+          <div class="num-input-wrap">
+            <input id="passPctInput" type="number" min="0" max="100" value="10" oninput="onPercentInput('PASS')" />
+            <span>%</span>
+          </div>
+          <button type="button" onclick="stepPercent('PASS', 5)">+</button>
+        </div>
       </div>
     </div>
 
@@ -473,7 +545,7 @@
         <div class="mode-toggle" id="modeToggle">
           <button type="button" class="active" data-mode="ALL" onclick="setMode('ALL')">전체</button>
           <button type="button" data-mode="LEAVE" onclick="setMode('LEAVE')">휴가</button>
-          <button type="button" data-mode="PASS" onclick="setMode('PASS')">외출·외박</button>
+          <button type="button" data-mode="PASS" onclick="setMode('PASS')">외출•외박</button>
         </div>
       </div>
     </div>
@@ -490,16 +562,86 @@
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v2';
-    const STORAGE_KEY_MAX_TO = 'to_calc_max_to_v2';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v3';
+    const STORAGE_KEY_CONFIG = 'to_calc_config_v3';
 
     const now = new Date();
-    let maxTO = 3;
+    let headcount = 30;
+    let leavePct = 20;
+    let passPct = 10;
     let currentYear = now.getFullYear();
     let currentMonth = now.getMonth();
     let filterMode = 'ALL';
     let parsedRecords = [];
     let selectedDateStr = null;
+
+    function getLeaveTO() {
+      return Math.floor((headcount * leavePct) / 100);
+    }
+
+    function getPassTO() {
+      return Math.floor((headcount * passPct) / 100);
+    }
+
+    function getActiveTO() {
+      if (filterMode === 'LEAVE') return getLeaveTO();
+      if (filterMode === 'PASS') return getPassTO();
+      return getLeaveTO() + getPassTO();
+    }
+
+    function syncToInputsAndPills() {
+      document.getElementById('headcountInput').value = headcount;
+      document.getElementById('leavePctInput').value = leavePct;
+      document.getElementById('passPctInput').value = passPct;
+
+      document.getElementById('leaveToPill').textContent = `TO ${getLeaveTO()}명`;
+      document.getElementById('passToPill').textContent = `TO ${getPassTO()}명`;
+    }
+
+    function stepHeadcount(delta) {
+      headcount = Math.max(1, headcount + delta);
+      syncToInputsAndPills();
+      saveToStorage();
+      renderCalendar();
+      if (selectedDateStr) renderDetail(selectedDateStr);
+    }
+
+    function onHeadcountInput() {
+      const val = parseInt(document.getElementById('headcountInput').value, 10);
+      headcount = !isNaN(val) && val >= 1 ? val : 1;
+      document.getElementById('leaveToPill').textContent = `TO ${getLeaveTO()}명`;
+      document.getElementById('passToPill').textContent = `TO ${getPassTO()}명`;
+      saveToStorage();
+      renderCalendar();
+      if (selectedDateStr) renderDetail(selectedDateStr);
+    }
+
+    function stepPercent(type, delta) {
+      if (type === 'LEAVE') {
+        leavePct = Math.min(100, Math.max(0, leavePct + delta));
+      } else {
+        passPct = Math.min(100, Math.max(0, passPct + delta));
+      }
+      syncToInputsAndPills();
+      saveToStorage();
+      renderCalendar();
+      if (selectedDateStr) renderDetail(selectedDateStr);
+    }
+
+    function onPercentInput(type) {
+      if (type === 'LEAVE') {
+        const val = parseInt(document.getElementById('leavePctInput').value, 10);
+        leavePct = !isNaN(val) ? Math.min(100, Math.max(0, val)) : 0;
+      } else {
+        const val = parseInt(document.getElementById('passPctInput').value, 10);
+        passPct = !isNaN(val) ? Math.min(100, Math.max(0, val)) : 0;
+      }
+      document.getElementById('leaveToPill').textContent = `TO ${getLeaveTO()}명`;
+      document.getElementById('passToPill').textContent = `TO ${getPassTO()}명`;
+      saveToStorage();
+      renderCalendar();
+      if (selectedDateStr) renderDetail(selectedDateStr);
+    }
 
     function isValidCalendarDate(y, m1to12, d) {
       if (m1to12 < 1 || m1to12 > 12 || d < 1 || d > 31) return false;
@@ -637,7 +779,7 @@
           else if (/(휴가|연가|포상|위로)/.test(line) || /(휴가|연가|포상|위로)/.test(pendingPerson)) lineCategory = 'LEAVE';
 
           const cleanLabel = (parsed.label || pendingPerson || '인원 미상')
-            .replace(/^(휴가|연가|포상|위로|외박|외출)[,·\s]*/g, '')
+            .replace(/^(휴가|연가|포상|위로|외박|외출)[,·•\s]*/g, '')
             .trim() || '인원 미상';
 
           results.push({
@@ -658,18 +800,20 @@
     function saveToStorage() {
       try {
         localStorage.setItem(STORAGE_KEY_TEXT, document.getElementById('rawInput').value);
-        localStorage.setItem(STORAGE_KEY_MAX_TO, String(maxTO));
+        localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify({ headcount, leavePct, passPct }));
       } catch (e) {}
     }
 
     function loadFromStorage() {
       try {
-        const savedTo = localStorage.getItem(STORAGE_KEY_MAX_TO);
-        if (savedTo !== null) {
-          const parsed = parseInt(savedTo, 10);
-          if (!isNaN(parsed) && parsed >= 1) maxTO = parsed;
+        const savedCfg = localStorage.getItem(STORAGE_KEY_CONFIG);
+        if (savedCfg) {
+          const cfg = JSON.parse(savedCfg);
+          if (typeof cfg.headcount === 'number' && cfg.headcount >= 1) headcount = cfg.headcount;
+          if (typeof cfg.leavePct === 'number' && cfg.leavePct >= 0) leavePct = cfg.leavePct;
+          if (typeof cfg.passPct === 'number' && cfg.passPct >= 0) passPct = cfg.passPct;
         }
-        document.getElementById('maxToDisplay').textContent = maxTO + '명';
+        syncToInputsAndPills();
 
         const savedText = localStorage.getItem(STORAGE_KEY_TEXT);
         if (savedText) {
@@ -681,16 +825,8 @@
           }
         }
       } catch (e) {
-        document.getElementById('maxToDisplay').textContent = maxTO + '명';
+        syncToInputsAndPills();
       }
-    }
-
-    function changeTo(delta) {
-      maxTO = Math.max(1, maxTO + delta);
-      document.getElementById('maxToDisplay').textContent = maxTO + '명';
-      saveToStorage();
-      renderCalendar();
-      if (selectedDateStr) renderDetail(selectedDateStr);
     }
 
     function setMode(mode) {
@@ -770,6 +906,7 @@
       const grid = document.getElementById('daysGrid');
       grid.innerHTML = '';
 
+      const activeTO = getActiveTO();
       const firstDay = new Date(currentYear, currentMonth, 1).getDay();
       const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
 
@@ -789,7 +926,7 @@
         cell.className = 'day-cell';
 
         if (count === 0) cell.classList.add('status-free');
-        else if (count < maxTO) cell.classList.add('status-avail');
+        else if (count < activeTO) cell.classList.add('status-avail');
         else cell.classList.add('status-full');
 
         if (selectedDateStr === dateKey) cell.classList.add('selected');
@@ -819,17 +956,18 @@
       const [y, m, d] = dateKey.split('-').map(Number);
       const dateObj = new Date(y, m - 1, d);
       const list = getRecordsForDate(dateObj);
-      const remain = maxTO - list.length;
+      const activeTO = getActiveTO();
+      const remain = activeTO - list.length;
 
       document.getElementById('detailDateTitle').textContent = `${m}월 ${d}일 출타 현황`;
       const summaryEl = document.getElementById('detailSummary');
 
       if (remain > 0) {
         summaryEl.style.color = 'var(--accent-green)';
-        summaryEl.textContent = `출타 ${list.length}명 / 잔여 TO ${remain}명 (신청 가능)`;
+        summaryEl.textContent = `출타 ${list.length}명 / 잔여 TO ${remain}명 (기준 ${activeTO}명)`;
       } else {
         summaryEl.style.color = 'var(--text-full)';
-        summaryEl.textContent = `출타 ${list.length}명 / 잔여 TO 0명 (TO 초과·불가)`;
+        summaryEl.textContent = `출타 ${list.length}명 / 잔여 TO 0명 (기준 ${activeTO}명 초과·불가)`;
       }
 
       const listEl = document.getElementById('detailList');
@@ -845,7 +983,7 @@
         row.className = 'person-tag';
 
         const isPass = item.category === 'PASS';
-        const badgeText = isPass ? '외출·외박' : '휴가';
+        const badgeText = isPass ? '외출•외박' : '휴가';
         const badgeClass = isPass ? 'badge-pass' : 'badge-leave';
 
         const sStr = `${item.start.getMonth() + 1}/${item.start.getDate()}`;
