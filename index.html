@@ -1,1 +1,783 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>출타 TO 계산기</title>
+  <style>
+    :root {
+      --bg-body: #090e17;
+      --bg-card: #111827;
+      --bg-cell-empty: #131c2b;
+      --bg-cell-avail: #0c2622;
+      --border-avail: #145347;
+      --text-avail: #10b981;
+      --bg-cell-full: #2b121b;
+      --border-full: #7f1d1d;
+      --text-full: #f43f5e;
+      --accent-green: #10b981;
+      --text-main: #f3f4f6;
+      --text-muted: #6b7280;
+      --border-subtle: #1f2937;
+    }
 
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-body);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+      min-height: 100vh;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 460px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 상단 보안 배지 & 타이틀 */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 2px;
+      gap: 8px;
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .security-badge {
+      font-size: 11px;
+      background: rgba(16, 185, 129, 0.12);
+      color: var(--accent-green);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* 카드 공통 */
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    /* TO 설정 바 */
+    .to-control {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .to-label {
+      font-size: 13px;
+      color: #d1d5db;
+      font-weight: 600;
+    }
+
+    .to-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #0b111d;
+      padding: 4px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .stepper button {
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 6px;
+      background: #1f2937;
+      color: var(--text-main);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .stepper button:active {
+      background: #374151;
+    }
+
+    .stepper span {
+      min-width: 34px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--accent-green);
+    }
+
+    /* 붙여넣기 영역 */
+    .paste-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .paste-header label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #d1d5db;
+    }
+
+    .btn-group-mini {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-mini {
+      background: #1f2937;
+      color: #9ca3af;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .btn-mini:hover {
+      color: #fff;
+      border-color: #4b5563;
+    }
+
+    textarea {
+      width: 100%;
+      height: 110px;
+      background-color: #0b111d;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px;
+      color: var(--text-main);
+      font-size: 13px;
+      line-height: 1.5;
+      resize: vertical;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: var(--accent-green);
+    }
+
+    /* 달력 헤더 (월 이동) */
+    .cal-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0b111d;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+
+    .cal-nav button {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 2px 8px;
+    }
+
+    .cal-nav button:hover {
+      color: #fff;
+    }
+
+    .cal-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    /* 요일 헤더 */
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #9ca3af;
+    }
+
+    .weekdays div:first-child { color: #ef4444; }
+    .weekdays div:last-child { color: #3b82f6; }
+
+    /* 날짜 그리드 */
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .day-cell {
+      aspect-ratio: 1 / 1.25;
+      border-radius: 8px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      border: 1px solid #1e293b;
+      background-color: var(--bg-cell-empty);
+      transition: transform 0.1s ease;
+    }
+
+    .day-cell.blank {
+      background: transparent;
+      border: none;
+      cursor: default;
+    }
+
+    .day-cell.status-free {
+      background-color: var(--bg-cell-empty);
+      border-color: #1e293b;
+    }
+
+    .day-cell.status-avail {
+      background-color: var(--bg-cell-avail);
+      border-color: var(--border-avail);
+    }
+
+    .day-cell.status-full {
+      background-color: var(--bg-cell-full);
+      border-color: var(--border-full);
+    }
+
+    .day-cell.selected {
+      outline: 2px solid var(--accent-green);
+      outline-offset: -1px;
+    }
+
+    .day-num {
+      font-size: 12px;
+      font-weight: 600;
+      color: #e5e7eb;
+    }
+
+    .day-status {
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .status-free .day-status { color: #4b5563; font-weight: 500; }
+    .status-avail .day-status { color: var(--text-avail); }
+    .status-full .day-status { color: var(--text-full); }
+
+    /* 범례 & 필터 토글 */
+    .cal-footer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: #9ca3af;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .dot.green { background-color: var(--accent-green); }
+    .dot.red { background-color: var(--text-full); }
+    .dot.gray { background-color: #4b5563; }
+
+    /* 모드 스위처 */
+    .mode-toggle {
+      display: flex;
+      background: #0b111d;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .mode-toggle button {
+      background: transparent;
+      border: none;
+      color: #9ca3af;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .mode-toggle button.active {
+      background: var(--accent-green);
+      color: #052e25;
+      font-weight: 700;
+    }
+
+    /* 선택된 날짜 상세 패널 */
+    .detail-box {
+      font-size: 13px;
+    }
+
+    .detail-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    .detail-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .person-tag {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0b111d;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+    }
+
+    .badge-type {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .badge-leave {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+    }
+
+    .badge-pass {
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- 상단 헤더 -->
+    <div class="header">
+      <h1>📅 출타 TO 확인기</h1>
+      <span class="security-badge">🔒 서버 전송 없음 · 내 기기 저장</span>
+    </div>
+
+    <!-- TO 설정 -->
+    <div class="card to-control">
+      <div>
+        <div class="to-label">최대 출타 가능 TO (일일 제한)</div>
+        <div class="to-sub">설정 인원 이상 출타 시 '신청 불가능' 표시</div>
+      </div>
+      <div class="stepper">
+        <button type="button" onclick="changeTo(-1)">-</button>
+        <span id="maxToDisplay">3명</span>
+        <button type="button" onclick="changeTo(1)">+</button>
+      </div>
+    </div>
+
+    <!-- 텍스트 붙여넣기 영역 -->
+    <div class="card">
+      <div class="paste-header">
+        <label for="rawInput">출타 일정 붙여넣기</label>
+        <div class="btn-group-mini">
+          <button type="button" class="btn-mini" onclick="loadSample()">예시 넣기</button>
+          <button type="button" class="btn-mini" onclick="clearAll()">초기화</button>
+        </div>
+      </div>
+      <textarea id="rawInput" placeholder="예시:&#10;휴가&#10;병장 홍길동 1/1 ~ 1/12&#10;&#10;외박, 외출&#10;병장 어디가 1/2 ~ 1/3" oninput="handleInput()"></textarea>
+    </div>
+
+    <!-- 달력 카드 -->
+    <div class="card">
+      <div class="cal-nav">
+        <button type="button" onclick="moveMonth(-1)">&lt;</button>
+        <div class="cal-title" id="calTitle">2027년 1월</div>
+        <button type="button" onclick="moveMonth(1)">&gt;</button>
+      </div>
+
+      <div class="weekdays">
+        <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+      </div>
+
+      <div class="days-grid" id="daysGrid"></div>
+
+      <!-- 범례 및 필터 -->
+      <div class="cal-footer">
+        <div class="legend">
+          <div class="legend-item"><span class="dot green"></span>신청 가능</div>
+          <div class="legend-item"><span class="dot red"></span>신청 불가능</div>
+          <div class="legend-item"><span class="dot gray"></span>여유</div>
+        </div>
+
+        <div class="mode-toggle" id="modeToggle">
+          <button type="button" class="active" data-mode="ALL" onclick="setMode('ALL')">전체</button>
+          <button type="button" data-mode="LEAVE" onclick="setMode('LEAVE')">휴가</button>
+          <button type="button" data-mode="PASS" onclick="setMode('PASS')">외출·외박</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 선택 일자 상세 -->
+    <div class="card detail-box" id="detailBox">
+      <div class="detail-header">
+        <span id="detailDateTitle">날짜를 선택하세요</span>
+        <span id="detailSummary" style="color: var(--accent-green);"></span>
+      </div>
+      <div class="detail-list" id="detailList">
+        <div style="color: var(--text-muted); font-size: 12px;">달력에서 날짜를 누르면 해당일 출타자 명단과 잔여 TO가 표시됩니다.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v1';
+    const STORAGE_KEY_MAX_TO = 'to_calc_max_to_v1';
+
+    let maxTO = 3;
+    let currentYear = 2027;
+    let currentMonth = 0; // 0 = 1월
+    let filterMode = 'ALL'; // 'ALL' | 'LEAVE' | 'PASS'
+    let parsedRecords = [];
+    let selectedDateStr = null;
+
+    function saveToStorage() {
+      try {
+        const text = document.getElementById('rawInput').value;
+        localStorage.setItem(STORAGE_KEY_TEXT, text);
+        localStorage.setItem(STORAGE_KEY_MAX_TO, String(maxTO));
+      } catch (e) {
+        // 브라우저 저장소 접근 제한 시 무시
+      }
+    }
+
+    function loadFromStorage() {
+      try {
+        const savedTo = localStorage.getItem(STORAGE_KEY_MAX_TO);
+        if (savedTo !== null) {
+          const parsed = parseInt(savedTo, 10);
+          if (!isNaN(parsed) && parsed >= 1) {
+            maxTO = parsed;
+          }
+        }
+        document.getElementById('maxToDisplay').textContent = maxTO + '명';
+
+        const savedText = localStorage.getItem(STORAGE_KEY_TEXT);
+        if (savedText) {
+          document.getElementById('rawInput').value = savedText;
+          parsedRecords = parseScheduleText(savedText);
+          if (parsedRecords.length > 0) {
+            currentYear = parsedRecords[0].start.getFullYear();
+            currentMonth = parsedRecords[0].start.getMonth();
+          }
+        }
+      } catch (e) {
+        document.getElementById('maxToDisplay').textContent = maxTO + '명';
+      }
+    }
+
+    function changeTo(delta) {
+      maxTO = Math.max(1, maxTO + delta);
+      document.getElementById('maxToDisplay').textContent = maxTO + '명';
+      saveToStorage();
+      renderCalendar();
+      if (selectedDateStr) renderDetail(selectedDateStr);
+    }
+
+    function setMode(mode) {
+      filterMode = mode;
+      document.querySelectorAll('#modeToggle button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+      renderCalendar();
+      if (selectedDateStr) renderDetail(selectedDateStr);
+    }
+
+    function moveMonth(delta) {
+      currentMonth += delta;
+      if (currentMonth < 0) {
+        currentMonth = 11;
+        currentYear--;
+      } else if (currentMonth > 11) {
+        currentMonth = 0;
+        currentYear++;
+      }
+      renderCalendar();
+    }
+
+    function clearAll() {
+      document.getElementById('rawInput').value = '';
+      parsedRecords = [];
+      selectedDateStr = null;
+      try {
+        localStorage.removeItem(STORAGE_KEY_TEXT);
+      } catch (e) {}
+      document.getElementById('detailDateTitle').textContent = '날짜를 선택하세요';
+      document.getElementById('detailSummary').textContent = '';
+      document.getElementById('detailList').innerHTML =
+        '<div style="color: var(--text-muted); font-size: 12px;">달력에서 날짜를 누르면 해당일 출타자 명단과 잔여 TO가 표시됩니다.</div>';
+      renderCalendar();
+    }
+
+    function loadSample() {
+      const sample = `휴가
+병장 홍길동 1/4 ~ 1/15
+상병 김철수 1/11 ~ 1/29
+일병 이영희 1/18 ~ 1/31
+
+외박, 외출
+병장 어디가 1/11 ~ 1/12
+상병 박민수 1/24 ~ 1/25`;
+      document.getElementById('rawInput').value = sample;
+      handleInput();
+    }
+
+    function parseScheduleText(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let currentCategory = 'LEAVE';
+      const results = [];
+
+      const rangeRegex = /(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})\s*(?:~|-|부터)\s*(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})/;
+      const singleRegex = /(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})/;
+
+      for (const line of lines) {
+        if (/^(휴가|연가|포상|위로|청원)/.test(line) && !/\d/.test(line)) {
+          currentCategory = 'LEAVE';
+          continue;
+        }
+        if (/^(외박|외출)/.test(line) && !/\d/.test(line)) {
+          currentCategory = 'PASS';
+          continue;
+        }
+
+        let lineCategory = currentCategory;
+        if (/(외박|외출)/.test(line)) lineCategory = 'PASS';
+        else if (/(휴가|연가|포상|위로)/.test(line)) lineCategory = 'LEAVE';
+
+        const rangeMatch = line.match(rangeRegex);
+        if (rangeMatch) {
+          const sYear = rangeMatch[1] ? parseInt(rangeMatch[1], 10) : currentYear;
+          const sMonth = parseInt(rangeMatch[2], 10) - 1;
+          const sDay = parseInt(rangeMatch[3], 10);
+
+          let eYear = rangeMatch[4] ? parseInt(rangeMatch[4], 10) : sYear;
+          const eMonth = parseInt(rangeMatch[5], 10) - 1;
+          const eDay = parseInt(rangeMatch[6], 10);
+
+          if (!rangeMatch[4] && eMonth < sMonth) {
+            eYear = sYear + 1;
+          }
+
+          const start = new Date(sYear, sMonth, sDay);
+          const end = new Date(eYear, eMonth, eDay);
+          const label = line.replace(rangeRegex, '').replace(/[()]/g, '').trim() || '인원 미상';
+
+          if (!isNaN(start) && !isNaN(end) && start <= end) {
+            results.push({ category: lineCategory, label, start, end });
+          }
+          continue;
+        }
+
+        const singleMatch = line.match(singleRegex);
+        if (singleMatch) {
+          const sYear = singleMatch[1] ? parseInt(singleMatch[1], 10) : currentYear;
+          const sMonth = parseInt(singleMatch[2], 10) - 1;
+          const sDay = parseInt(singleMatch[3], 10);
+          const start = new Date(sYear, sMonth, sDay);
+          const label = line.replace(singleRegex, '').replace(/[()]/g, '').trim() || '인원 미상';
+
+          if (!isNaN(start)) {
+            results.push({ category: lineCategory, label, start, end: start });
+          }
+        }
+      }
+      return results;
+    }
+
+    function handleInput() {
+      const text = document.getElementById('rawInput').value;
+      saveToStorage();
+      parsedRecords = parseScheduleText(text);
+
+      if (parsedRecords.length > 0) {
+        currentYear = parsedRecords[0].start.getFullYear();
+        currentMonth = parsedRecords[0].start.getMonth();
+      }
+      renderCalendar();
+      if (selectedDateStr) renderDetail(selectedDateStr);
+    }
+
+    function getRecordsForDate(dateObj) {
+      const targetTime = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
+      return parsedRecords.filter(rec => {
+        if (filterMode !== 'ALL' && rec.category !== filterMode) return false;
+        return targetTime >= rec.start.getTime() && targetTime <= rec.end.getTime();
+      });
+    }
+
+    function formatDateKey(y, m, d) {
+      return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+
+    function renderCalendar() {
+      document.getElementById('calTitle').textContent = `${currentYear}년 ${currentMonth + 1}월`;
+      const grid = document.getElementById('daysGrid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+      for (let i = 0; i < firstDay; i++) {
+        const blank = document.createElement('div');
+        blank.className = 'day-cell blank';
+        grid.appendChild(blank);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateObj = new Date(currentYear, currentMonth, day);
+        const dateKey = formatDateKey(currentYear, currentMonth, day);
+        const activeList = getRecordsForDate(dateObj);
+        const count = activeList.length;
+
+        const cell = document.createElement('div');
+        cell.className = 'day-cell';
+
+        if (count === 0) {
+          cell.classList.add('status-free');
+        } else if (count < maxTO) {
+          cell.classList.add('status-avail');
+        } else {
+          cell.classList.add('status-full');
+        }
+
+        if (selectedDateStr === dateKey) {
+          cell.classList.add('selected');
+        }
+
+        const numEl = document.createElement('div');
+        numEl.className = 'day-num';
+        numEl.textContent = day;
+
+        const statusEl = document.createElement('div');
+        statusEl.className = 'day-status';
+        statusEl.textContent = count === 0 ? '여유' : `${count}명`;
+
+        cell.appendChild(numEl);
+        cell.appendChild(statusEl);
+
+        cell.onclick = () => {
+          selectedDateStr = dateKey;
+          renderCalendar();
+          renderDetail(dateKey);
+        };
+
+        grid.appendChild(cell);
+      }
+    }
+
+    function renderDetail(dateKey) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      const list = getRecordsForDate(dateObj);
+      const remain = maxTO - list.length;
+
+      document.getElementById('detailDateTitle').textContent = `${m}월 ${d}일 출타 현황`;
+      const summaryEl = document.getElementById('detailSummary');
+
+      if (remain > 0) {
+        summaryEl.style.color = 'var(--accent-green)';
+        summaryEl.textContent = `출타 ${list.length}명 / 잔여 TO ${remain}명 (신청 가능)`;
+      } else {
+        summaryEl.style.color = 'var(--text-full)';
+        summaryEl.textContent = `출타 ${list.length}명 / 잔여 TO 0명 (TO 초과·불가)`;
+      }
+
+      const listEl = document.getElementById('detailList');
+      listEl.innerHTML = '';
+
+      if (list.length === 0) {
+        listEl.innerHTML = '<div style="color: var(--text-muted); font-size: 12px;">해당 날짜에 등록된 출타 인원이 없습니다.</div>';
+        return;
+      }
+
+      list.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'person-tag';
+
+        const isPass = item.category === 'PASS';
+        const badgeText = isPass ? '외출·외박' : '휴가';
+        const badgeClass = isPass ? 'badge-pass' : 'badge-leave';
+
+        const sStr = `${item.start.getMonth() + 1}/${item.start.getDate()}`;
+        const eStr = `${item.end.getMonth() + 1}/${item.end.getDate()}`;
+        const periodStr = sStr === eStr ? sStr : `${sStr} ~ ${eStr}`;
+
+        row.innerHTML = `
+          <div>
+            <span class="badge-type ${badgeClass}">${badgeText}</span>
+            <strong style="margin-left: 6px;">${escapeHtml(item.label)}</strong>
+          </div>
+          <span style="color: #9ca3af;">${periodStr}</span>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // 초기 로드 및 렌더링
+    loadFromStorage();
+    renderCalendar();
+  </script>
+</body>
+</html>
