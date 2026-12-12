@@ -352,14 +352,16 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       font-weight: 700;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .detail-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
     }
 
     .person-tag {
@@ -367,17 +369,44 @@
       justify-content: space-between;
       align-items: center;
       background: #0b111d;
-      padding: 8px 10px;
-      border-radius: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
       border: 1px solid var(--border-subtle);
       font-size: 12px;
+      gap: 10px;
+    }
+
+    .person-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .person-name {
+      font-weight: 700;
+      color: #f9fafb;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .person-period {
+      color: #d1d5db;
+      font-weight: 600;
+      white-space: nowrap;
+      background: #131c2b;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid #1e293b;
     }
 
     .badge-type {
-      font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 4px;
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 5px;
       font-weight: 700;
+      white-space: nowrap;
     }
 
     .badge-leave {
@@ -455,7 +484,7 @@
         <span id="detailSummary" style="color: var(--accent-green);"></span>
       </div>
       <div class="detail-list" id="detailList">
-        <div style="color: var(--text-muted); font-size: 12px;">달력에서 날짜를 누르면 해당일 출타자 명단과 잔여 TO가 표시됩니다.</div>
+        <div style="color: var(--text-muted); font-size: 12px;">달력에서 날짜를 누르면 해당일 출타 종류 · 관등성명 · 출타일이 표시됩니다.</div>
       </div>
     </div>
   </div>
@@ -479,7 +508,6 @@
     }
 
     function resolveYearForMonth(m1to12, baseYear, contextMonth1to12) {
-      // 현재 12월인데 1월이 나오면 다음 해, 현재 1월인데 12월이 나오면 전 해로 자연스럽게 보정
       if (contextMonth1to12 >= 11 && m1to12 <= 2) return baseYear + 1;
       if (contextMonth1to12 <= 2 && m1to12 >= 11) return baseYear - 1;
       return baseYear;
@@ -501,12 +529,8 @@
       return { start, end, diffDays };
     }
 
-    // 붙여쓴 "12/212/13" 같은 문자열에서 (sM, sD)와 (eM, eD) 조합을 찾아 점수로 선택
     function extractGluedRange(token, contextYear) {
-      // 예: 12/212/13 -> 앞부분(슬래시 포함)과 뒷부분(슬래시 포함) 분리 시도
       const candidates = [];
-
-      // 패턴 A: (1~2자리 월)/(1~2자리 일)(1~2자리 월)/(1~2자리 일)
       const gluedRegex = /^(\d{1,2})[./-](\d{1,2})(\d{1,2})[./-](\d{1,2})$/;
       const m = token.match(gluedRegex);
       if (m) {
@@ -515,8 +539,6 @@
         const c = parseInt(m[3], 10);
         const d = parseInt(m[4], 10);
 
-        // b가 2자리(예: 21)일 때: sD = b, eM = c, eD = d (예: 12 / 2 / 12 / 13)
-        // 또는 b의 앞자리(2)가 sD이고, 뒷자리(1)가 eM의 일부(12)인 경우:
         const splits = [
           { sM: a, sD: b, eM: c, eD: d },
           ...(b >= 10 ? [
@@ -532,7 +554,6 @@
           const range = buildRange(sp.sM, sp.sD, sp.eM, sp.eD, contextYear);
           if (!range) continue;
 
-          // 휴가 최대 15일 기준: 0~20일 범위면 높은 점수, 길어질수록 감점
           let score = 100;
           if (range.diffDays <= 15) score += 60;
           else if (range.diffDays <= 25) score += 20;
@@ -549,7 +570,6 @@
     }
 
     function extractDateRangeFromLine(line, contextYear) {
-      // 1. 일반 구분자(~, -, 공백 등)가 있는 두 날짜: 12/1~12/13, 12/6-12/13, 12/7 12/13
       const separatedRegex = /(\d{1,2})[./-](\d{1,2})\s*(?:~|-|부터|\s+)\s*(\d{1,2})[./-](\d{1,2})/;
       const sepMatch = line.match(separatedRegex);
       if (sepMatch) {
@@ -566,7 +586,6 @@
         }
       }
 
-      // 2. 구분자 없이 붙어 있는 형태: 12/212/13 등
       const tokens = line.split(/\s+/);
       for (let i = 0; i < tokens.length; i++) {
         const glued = extractGluedRange(tokens[i], contextYear);
@@ -577,7 +596,6 @@
         }
       }
 
-      // 3. 단일 날짜: 12/5
       const singleRegex = /(\d{1,2})[./-](\d{1,2})/;
       const singleMatch = line.match(singleRegex);
       if (singleMatch) {
@@ -600,7 +618,6 @@
       const results = [];
 
       for (const line of lines) {
-        // 카테고리 헤더 감지 (예: "12월 휴가", "휴가", "외박, 외출")
         const isHeaderWithoutDate = !/\d/.test(line) || /^\d{1,2}월\s*(휴가|연가|포상|위로|청원|외박|외출)/.test(line);
         if (isHeaderWithoutDate && /(외박|외출)/.test(line)) {
           currentCategory = 'PASS';
@@ -631,7 +648,6 @@
           });
           pendingPerson = '';
         } else {
-          // 날짜가 없는 줄이면 다음 줄에 날짜가 올 수 있는 이름/계급으로 임시 보관
           pendingPerson = line;
         }
       }
@@ -706,7 +722,7 @@
       document.getElementById('detailDateTitle').textContent = '날짜를 선택하세요';
       document.getElementById('detailSummary').textContent = '';
       document.getElementById('detailList').innerHTML =
-        '<div style="color: var(--text-muted); font-size: 12px;">달력에서 날짜를 누르면 해당일 출타자 명단과 잔여 TO가 표시됩니다.</div>';
+        '<div style="color: var(--text-muted); font-size: 12px;">달력에서 날짜를 누르면 해당일 출타 종류 · 관등성명 · 출타일이 표시됩니다.</div>';
       renderCalendar();
     }
 
@@ -834,14 +850,14 @@
 
         const sStr = `${item.start.getMonth() + 1}/${item.start.getDate()}`;
         const eStr = `${item.end.getMonth() + 1}/${item.end.getDate()}`;
-        const periodStr = sStr === eStr ? sStr : `${sStr} ~ ${eStr}`;
+        const periodStr = sStr === eStr ? `출타일: ${sStr}` : `출타일: ${sStr} ~ ${eStr}`;
 
         row.innerHTML = `
-          <div>
+          <div class="person-info">
             <span class="badge-type ${badgeClass}">${badgeText}</span>
-            <strong style="margin-left: 6px;">${escapeHtml(item.label)}</strong>
+            <span class="person-name">${escapeHtml(item.label)}</span>
           </div>
-          <span style="color: #9ca3af;">${periodStr}</span>
+          <span class="person-period">${periodStr}</span>
         `;
         listEl.appendChild(row);
       });
