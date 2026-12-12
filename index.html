@@ -45,7 +45,6 @@
       gap: 14px;
     }
 
-    /* 상단 보안 배지 & 타이틀 */
     .header {
       display: flex;
       justify-content: space-between;
@@ -73,7 +72,6 @@
       white-space: nowrap;
     }
 
-    /* 카드 공통 */
     .card {
       background-color: var(--bg-card);
       border: 1px solid var(--border-subtle);
@@ -81,7 +79,6 @@
       padding: 14px;
     }
 
-    /* TO 설정 바 */
     .to-control {
       display: flex;
       justify-content: space-between;
@@ -134,7 +131,6 @@
       color: var(--accent-green);
     }
 
-    /* 붙여넣기 영역 */
     .paste-header {
       display: flex;
       justify-content: space-between;
@@ -170,7 +166,7 @@
 
     textarea {
       width: 100%;
-      height: 110px;
+      height: 135px;
       background-color: #0b111d;
       border: 1px solid var(--border-subtle);
       border-radius: 10px;
@@ -186,7 +182,6 @@
       border-color: var(--accent-green);
     }
 
-    /* 달력 헤더 (월 이동) */
     .cal-nav {
       display: flex;
       justify-content: space-between;
@@ -216,7 +211,6 @@
       font-weight: 700;
     }
 
-    /* 요일 헤더 */
     .weekdays {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
@@ -230,7 +224,6 @@
     .weekdays div:first-child { color: #ef4444; }
     .weekdays div:last-child { color: #3b82f6; }
 
-    /* 날짜 그리드 */
     .days-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
@@ -291,7 +284,6 @@
     .status-avail .day-status { color: var(--text-avail); }
     .status-full .day-status { color: var(--text-full); }
 
-    /* 범례 & 필터 토글 */
     .cal-footer {
       margin-top: 14px;
       padding-top: 12px;
@@ -327,7 +319,6 @@
     .dot.red { background-color: var(--text-full); }
     .dot.gray { background-color: #4b5563; }
 
-    /* 모드 스위처 */
     .mode-toggle {
       display: flex;
       background: #0b111d;
@@ -353,7 +344,6 @@
       font-weight: 700;
     }
 
-    /* 선택된 날짜 상세 패널 */
     .detail-box {
       font-size: 13px;
     }
@@ -403,13 +393,11 @@
 </head>
 <body>
   <div class="app-container">
-    <!-- 상단 헤더 -->
     <div class="header">
       <h1>📅 출타 TO 확인기</h1>
       <span class="security-badge">🔒 서버 전송 없음 · 내 기기 저장</span>
     </div>
 
-    <!-- TO 설정 -->
     <div class="card to-control">
       <div>
         <div class="to-label">최대 출타 가능 TO (일일 제한)</div>
@@ -422,7 +410,6 @@
       </div>
     </div>
 
-    <!-- 텍스트 붙여넣기 영역 -->
     <div class="card">
       <div class="paste-header">
         <label for="rawInput">출타 일정 붙여넣기</label>
@@ -431,14 +418,13 @@
           <button type="button" class="btn-mini" onclick="clearAll()">초기화</button>
         </div>
       </div>
-      <textarea id="rawInput" placeholder="예시:&#10;휴가&#10;병장 홍길동 1/1 ~ 1/12&#10;&#10;외박, 외출&#10;병장 어디가 1/2 ~ 1/3" oninput="handleInput()"></textarea>
+      <textarea id="rawInput" placeholder="예시:&#10;12월 휴가&#10;이병 가나다&#10;12/1~12/13&#10;일병 꽉휼테&#10;12/212/13&#10;상병 테스트&#10;12/7 12/13&#10;병장 해볼까&#10;12/6-12/13" oninput="handleInput()"></textarea>
     </div>
 
-    <!-- 달력 카드 -->
     <div class="card">
       <div class="cal-nav">
         <button type="button" onclick="moveMonth(-1)">&lt;</button>
-        <div class="cal-title" id="calTitle">2027년 1월</div>
+        <div class="cal-title" id="calTitle">2026년 12월</div>
         <button type="button" onclick="moveMonth(1)">&gt;</button>
       </div>
 
@@ -448,7 +434,6 @@
 
       <div class="days-grid" id="daysGrid"></div>
 
-      <!-- 범례 및 필터 -->
       <div class="cal-footer">
         <div class="legend">
           <div class="legend-item"><span class="dot green"></span>신청 가능</div>
@@ -464,7 +449,6 @@
       </div>
     </div>
 
-    <!-- 선택 일자 상세 -->
     <div class="card detail-box" id="detailBox">
       <div class="detail-header">
         <span id="detailDateTitle">날짜를 선택하세요</span>
@@ -477,24 +461,189 @@
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v1';
-    const STORAGE_KEY_MAX_TO = 'to_calc_max_to_v1';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v2';
+    const STORAGE_KEY_MAX_TO = 'to_calc_max_to_v2';
 
+    const now = new Date();
     let maxTO = 3;
-    let currentYear = 2027;
-    let currentMonth = 0; // 0 = 1월
-    let filterMode = 'ALL'; // 'ALL' | 'LEAVE' | 'PASS'
+    let currentYear = now.getFullYear();
+    let currentMonth = now.getMonth();
+    let filterMode = 'ALL';
     let parsedRecords = [];
     let selectedDateStr = null;
 
+    function isValidCalendarDate(y, m1to12, d) {
+      if (m1to12 < 1 || m1to12 > 12 || d < 1 || d > 31) return false;
+      const dt = new Date(y, m1to12 - 1, d);
+      return dt.getFullYear() === y && dt.getMonth() === m1to12 - 1 && dt.getDate() === d;
+    }
+
+    function resolveYearForMonth(m1to12, baseYear, contextMonth1to12) {
+      // 현재 12월인데 1월이 나오면 다음 해, 현재 1월인데 12월이 나오면 전 해로 자연스럽게 보정
+      if (contextMonth1to12 >= 11 && m1to12 <= 2) return baseYear + 1;
+      if (contextMonth1to12 <= 2 && m1to12 >= 11) return baseYear - 1;
+      return baseYear;
+    }
+
+    function buildRange(sM, sD, eM, eD, contextYear) {
+      const sY = resolveYearForMonth(sM, contextYear, contextYear === now.getFullYear() ? now.getMonth() + 1 : sM);
+      let eY = resolveYearForMonth(eM, sY, sM);
+      if (eY === sY && (eM < sM || (eM === sM && eD < sD))) {
+        eY = sY + 1;
+      }
+      if (!isValidCalendarDate(sY, sM, sD) || !isValidCalendarDate(eY, eM, eD)) return null;
+
+      const start = new Date(sY, sM - 1, sD);
+      const end = new Date(eY, eM - 1, eD);
+      if (start > end) return null;
+
+      const diffDays = Math.round((end - start) / (1000 * 60 * 60 * 24));
+      return { start, end, diffDays };
+    }
+
+    // 붙여쓴 "12/212/13" 같은 문자열에서 (sM, sD)와 (eM, eD) 조합을 찾아 점수로 선택
+    function extractGluedRange(token, contextYear) {
+      // 예: 12/212/13 -> 앞부분(슬래시 포함)과 뒷부분(슬래시 포함) 분리 시도
+      const candidates = [];
+
+      // 패턴 A: (1~2자리 월)/(1~2자리 일)(1~2자리 월)/(1~2자리 일)
+      const gluedRegex = /^(\d{1,2})[./-](\d{1,2})(\d{1,2})[./-](\d{1,2})$/;
+      const m = token.match(gluedRegex);
+      if (m) {
+        const a = parseInt(m[1], 10);
+        const b = parseInt(m[2], 10);
+        const c = parseInt(m[3], 10);
+        const d = parseInt(m[4], 10);
+
+        // b가 2자리(예: 21)일 때: sD = b, eM = c, eD = d (예: 12 / 2 / 12 / 13)
+        // 또는 b의 앞자리(2)가 sD이고, 뒷자리(1)가 eM의 일부(12)인 경우:
+        const splits = [
+          { sM: a, sD: b, eM: c, eD: d },
+          ...(b >= 10 ? [
+            { sM: a, sD: Math.floor(b / 10), eM: (b % 10) * 10 + c, eD: d },
+            { sM: a, sD: Math.floor(b / 10), eM: b % 10, eD: c * 10 + d }
+          ] : []),
+          ...(c >= 10 ? [
+            { sM: a, sD: b, eM: Math.floor(c / 10), eD: (c % 10) * 10 + d }
+          ] : [])
+        ];
+
+        for (const sp of splits) {
+          const range = buildRange(sp.sM, sp.sD, sp.eM, sp.eD, contextYear);
+          if (!range) continue;
+
+          // 휴가 최대 15일 기준: 0~20일 범위면 높은 점수, 길어질수록 감점
+          let score = 100;
+          if (range.diffDays <= 15) score += 60;
+          else if (range.diffDays <= 25) score += 20;
+          else score -= range.diffDays * 3;
+
+          if (sp.sM === sp.eM) score += 20;
+          candidates.push({ ...range, score });
+        }
+      }
+
+      if (candidates.length === 0) return null;
+      candidates.sort((x, y) => y.score - x.score);
+      return candidates[0];
+    }
+
+    function extractDateRangeFromLine(line, contextYear) {
+      // 1. 일반 구분자(~, -, 공백 등)가 있는 두 날짜: 12/1~12/13, 12/6-12/13, 12/7 12/13
+      const separatedRegex = /(\d{1,2})[./-](\d{1,2})\s*(?:~|-|부터|\s+)\s*(\d{1,2})[./-](\d{1,2})/;
+      const sepMatch = line.match(separatedRegex);
+      if (sepMatch) {
+        const range = buildRange(
+          parseInt(sepMatch[1], 10),
+          parseInt(sepMatch[2], 10),
+          parseInt(sepMatch[3], 10),
+          parseInt(sepMatch[4], 10),
+          contextYear
+        );
+        if (range) {
+          const label = line.replace(sepMatch[0], ' ').replace(/\s+/g, ' ').trim();
+          return { ...range, label };
+        }
+      }
+
+      // 2. 구분자 없이 붙어 있는 형태: 12/212/13 등
+      const tokens = line.split(/\s+/);
+      for (let i = 0; i < tokens.length; i++) {
+        const glued = extractGluedRange(tokens[i], contextYear);
+        if (glued) {
+          const restTokens = tokens.filter((_, idx) => idx !== i);
+          const label = restTokens.join(' ').trim();
+          return { ...glued, label };
+        }
+      }
+
+      // 3. 단일 날짜: 12/5
+      const singleRegex = /(\d{1,2})[./-](\d{1,2})/;
+      const singleMatch = line.match(singleRegex);
+      if (singleMatch) {
+        const sM = parseInt(singleMatch[1], 10);
+        const sD = parseInt(singleMatch[2], 10);
+        const range = buildRange(sM, sD, sM, sD, contextYear);
+        if (range) {
+          const label = line.replace(singleMatch[0], ' ').replace(/\s+/g, ' ').trim();
+          return { ...range, label };
+        }
+      }
+
+      return null;
+    }
+
+    function parseScheduleText(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let currentCategory = 'LEAVE';
+      let pendingPerson = '';
+      const results = [];
+
+      for (const line of lines) {
+        // 카테고리 헤더 감지 (예: "12월 휴가", "휴가", "외박, 외출")
+        const isHeaderWithoutDate = !/\d/.test(line) || /^\d{1,2}월\s*(휴가|연가|포상|위로|청원|외박|외출)/.test(line);
+        if (isHeaderWithoutDate && /(외박|외출)/.test(line)) {
+          currentCategory = 'PASS';
+          pendingPerson = '';
+          continue;
+        }
+        if (isHeaderWithoutDate && /(휴가|연가|포상|위로|청원)/.test(line)) {
+          currentCategory = 'LEAVE';
+          pendingPerson = '';
+          continue;
+        }
+
+        const parsed = extractDateRangeFromLine(line, currentYear);
+        if (parsed) {
+          let lineCategory = currentCategory;
+          if (/(외박|외출)/.test(line) || /(외박|외출)/.test(pendingPerson)) lineCategory = 'PASS';
+          else if (/(휴가|연가|포상|위로)/.test(line) || /(휴가|연가|포상|위로)/.test(pendingPerson)) lineCategory = 'LEAVE';
+
+          const cleanLabel = (parsed.label || pendingPerson || '인원 미상')
+            .replace(/^(휴가|연가|포상|위로|외박|외출)[,·\s]*/g, '')
+            .trim() || '인원 미상';
+
+          results.push({
+            category: lineCategory,
+            label: cleanLabel,
+            start: parsed.start,
+            end: parsed.end
+          });
+          pendingPerson = '';
+        } else {
+          // 날짜가 없는 줄이면 다음 줄에 날짜가 올 수 있는 이름/계급으로 임시 보관
+          pendingPerson = line;
+        }
+      }
+
+      return results;
+    }
+
     function saveToStorage() {
       try {
-        const text = document.getElementById('rawInput').value;
-        localStorage.setItem(STORAGE_KEY_TEXT, text);
+        localStorage.setItem(STORAGE_KEY_TEXT, document.getElementById('rawInput').value);
         localStorage.setItem(STORAGE_KEY_MAX_TO, String(maxTO));
-      } catch (e) {
-        // 브라우저 저장소 접근 제한 시 무시
-      }
+      } catch (e) {}
     }
 
     function loadFromStorage() {
@@ -502,9 +651,7 @@
         const savedTo = localStorage.getItem(STORAGE_KEY_MAX_TO);
         if (savedTo !== null) {
           const parsed = parseInt(savedTo, 10);
-          if (!isNaN(parsed) && parsed >= 1) {
-            maxTO = parsed;
-          }
+          if (!isNaN(parsed) && parsed >= 1) maxTO = parsed;
         }
         document.getElementById('maxToDisplay').textContent = maxTO + '명';
 
@@ -555,9 +702,7 @@
       document.getElementById('rawInput').value = '';
       parsedRecords = [];
       selectedDateStr = null;
-      try {
-        localStorage.removeItem(STORAGE_KEY_TEXT);
-      } catch (e) {}
+      try { localStorage.removeItem(STORAGE_KEY_TEXT); } catch (e) {}
       document.getElementById('detailDateTitle').textContent = '날짜를 선택하세요';
       document.getElementById('detailSummary').textContent = '';
       document.getElementById('detailList').innerHTML =
@@ -566,78 +711,17 @@
     }
 
     function loadSample() {
-      const sample = `휴가
-병장 홍길동 1/4 ~ 1/15
-상병 김철수 1/11 ~ 1/29
-일병 이영희 1/18 ~ 1/31
-
-외박, 외출
-병장 어디가 1/11 ~ 1/12
-상병 박민수 1/24 ~ 1/25`;
+      const sample = `12월 휴가
+이병 가나다
+12/1~12/13
+일병 꽉휼테
+12/212/13
+상병 테스트
+12/7 12/13
+병장 해볼까
+12/6-12/13`;
       document.getElementById('rawInput').value = sample;
       handleInput();
-    }
-
-    function parseScheduleText(text) {
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      let currentCategory = 'LEAVE';
-      const results = [];
-
-      const rangeRegex = /(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})\s*(?:~|-|부터)\s*(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})/;
-      const singleRegex = /(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})/;
-
-      for (const line of lines) {
-        if (/^(휴가|연가|포상|위로|청원)/.test(line) && !/\d/.test(line)) {
-          currentCategory = 'LEAVE';
-          continue;
-        }
-        if (/^(외박|외출)/.test(line) && !/\d/.test(line)) {
-          currentCategory = 'PASS';
-          continue;
-        }
-
-        let lineCategory = currentCategory;
-        if (/(외박|외출)/.test(line)) lineCategory = 'PASS';
-        else if (/(휴가|연가|포상|위로)/.test(line)) lineCategory = 'LEAVE';
-
-        const rangeMatch = line.match(rangeRegex);
-        if (rangeMatch) {
-          const sYear = rangeMatch[1] ? parseInt(rangeMatch[1], 10) : currentYear;
-          const sMonth = parseInt(rangeMatch[2], 10) - 1;
-          const sDay = parseInt(rangeMatch[3], 10);
-
-          let eYear = rangeMatch[4] ? parseInt(rangeMatch[4], 10) : sYear;
-          const eMonth = parseInt(rangeMatch[5], 10) - 1;
-          const eDay = parseInt(rangeMatch[6], 10);
-
-          if (!rangeMatch[4] && eMonth < sMonth) {
-            eYear = sYear + 1;
-          }
-
-          const start = new Date(sYear, sMonth, sDay);
-          const end = new Date(eYear, eMonth, eDay);
-          const label = line.replace(rangeRegex, '').replace(/[()]/g, '').trim() || '인원 미상';
-
-          if (!isNaN(start) && !isNaN(end) && start <= end) {
-            results.push({ category: lineCategory, label, start, end });
-          }
-          continue;
-        }
-
-        const singleMatch = line.match(singleRegex);
-        if (singleMatch) {
-          const sYear = singleMatch[1] ? parseInt(singleMatch[1], 10) : currentYear;
-          const sMonth = parseInt(singleMatch[2], 10) - 1;
-          const sDay = parseInt(singleMatch[3], 10);
-          const start = new Date(sYear, sMonth, sDay);
-          const label = line.replace(singleRegex, '').replace(/[()]/g, '').trim() || '인원 미상';
-
-          if (!isNaN(start)) {
-            results.push({ category: lineCategory, label, start, end: start });
-          }
-        }
-      }
-      return results;
     }
 
     function handleInput() {
@@ -688,17 +772,11 @@
         const cell = document.createElement('div');
         cell.className = 'day-cell';
 
-        if (count === 0) {
-          cell.classList.add('status-free');
-        } else if (count < maxTO) {
-          cell.classList.add('status-avail');
-        } else {
-          cell.classList.add('status-full');
-        }
+        if (count === 0) cell.classList.add('status-free');
+        else if (count < maxTO) cell.classList.add('status-avail');
+        else cell.classList.add('status-full');
 
-        if (selectedDateStr === dateKey) {
-          cell.classList.add('selected');
-        }
+        if (selectedDateStr === dateKey) cell.classList.add('selected');
 
         const numEl = document.createElement('div');
         numEl.className = 'day-num';
@@ -775,7 +853,6 @@
       }[m]));
     }
 
-    // 초기 로드 및 렌더링
     loadFromStorage();
     renderCalendar();
   </script>
