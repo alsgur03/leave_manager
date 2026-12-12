@@ -79,7 +79,6 @@
       padding: 14px;
     }
 
-    /* 상단 인원수 & 휴가/외출•외박 TO 조절 */
     .to-grid {
       display: flex;
       flex-direction: column;
@@ -203,7 +202,7 @@
 
     textarea {
       width: 100%;
-      height: 135px;
+      height: 145px;
       background-color: #0b111d;
       border: 1px solid var(--border-subtle);
       border-radius: 10px;
@@ -464,7 +463,6 @@
       <span class="security-badge">🔒 서버 전송 없음 · 내 기기 저장</span>
     </div>
 
-    <!-- 상단 TO 설정: 인원수 / 휴가 / 외출•외박 -->
     <div class="card to-grid">
       <div class="to-row">
         <div class="to-title-wrap">
@@ -519,7 +517,7 @@
           <button type="button" class="btn-mini" onclick="clearAll()">초기화</button>
         </div>
       </div>
-      <textarea id="rawInput" placeholder="예시:&#10;12월 휴가&#10;이병 가나다&#10;12/1~12/13&#10;일병 꽉휼테&#10;12/212/13&#10;상병 테스트&#10;12/7 12/13&#10;병장 해볼까&#10;12/6-12/13" oninput="handleInput()"></textarea>
+      <textarea id="rawInput" placeholder="예시:&#10;12월 휴가&#10;이병 가나다 12/1~12/13&#10;일병 꽉휼테 12/212/13&#10;상병 테스트 12/7 12/13&#10;병장 해볼까 12/6-12/13&#10;상병 김도현 12/10 ~12/18외박,외출&#10;병장 박지훈 12/2 ~ 12/3" oninput="handleInput()"></textarea>
     </div>
 
     <div class="card">
@@ -562,8 +560,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v3';
-    const STORAGE_KEY_CONFIG = 'to_calc_config_v3';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v4';
+    const STORAGE_KEY_CONFIG = 'to_calc_config_v4';
 
     const now = new Date();
     let headcount = 30;
@@ -711,6 +709,28 @@
       return candidates[0];
     }
 
+    // 줄 끝에 붙은 새 카테고리 헤더(예: "12/10 ~12/18외박,외출")를 분리
+    function splitTrailingCategoryHeader(line) {
+      const trailingRegex = /(?:^|\s)((?:\d{1,2}월\s*)?(?:외박\s*[,·•/]?\s*외출|외출\s*[,·•/]?\s*외박|외박|외출|휴가|연가|포상|위로|청원))\s*$/;
+      const match = line.match(trailingRegex);
+      if (!match) return { bodyLine: line, trailingHeader: '' };
+
+      const candidateHeader = match[1].trim();
+      const bodyPart = line.slice(0, match.index).trim();
+
+      // 앞에 이름/날짜가 붙어 있는 경우만 "뒤에 붙은 헤더"로 분리
+      if (bodyPart.length > 0) {
+        return { bodyLine: bodyPart, trailingHeader: candidateHeader };
+      }
+      return { bodyLine: line, trailingHeader: '' };
+    }
+
+    function detectCategoryFromHeader(text) {
+      if (/(외박|외출)/.test(text)) return 'PASS';
+      if (/(휴가|연가|포상|위로|청원)/.test(text)) return 'LEAVE';
+      return null;
+    }
+
     function extractDateRangeFromLine(line, contextYear) {
       const separatedRegex = /(\d{1,2})[./-](\d{1,2})\s*(?:~|-|부터|\s+)\s*(\d{1,2})[./-](\d{1,2})/;
       const sepMatch = line.match(separatedRegex);
@@ -754,43 +774,54 @@
     }
 
     function parseScheduleText(text) {
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const rawLines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       let currentCategory = 'LEAVE';
       let pendingPerson = '';
       const results = [];
 
-      for (const line of lines) {
-        const isHeaderWithoutDate = !/\d/.test(line) || /^\d{1,2}월\s*(휴가|연가|포상|위로|청원|외박|외출)/.test(line);
-        if (isHeaderWithoutDate && /(외박|외출)/.test(line)) {
-          currentCategory = 'PASS';
-          pendingPerson = '';
-          continue;
-        }
-        if (isHeaderWithoutDate && /(휴가|연가|포상|위로|청원)/.test(line)) {
-          currentCategory = 'LEAVE';
+      for (const rawLine of rawLines) {
+        const { bodyLine, trailingHeader } = splitTrailingCategoryHeader(rawLine);
+        const line = bodyLine || rawLine;
+
+        const isHeaderOnly =
+          (!/\d/.test(line) || /^\d{1,2}월\s*(휴가|연가|포상|위로|청원|외박|외출)/.test(line)) &&
+          !/(이병|일병|상병|병장|하사|중사|상사|원사|소위|중위|대위)/.test(line) &&
+          detectCategoryFromHeader(line) !== null &&
+          extractDateRangeFromLine(line, currentYear) === null;
+
+        if (isHeaderOnly) {
+          const nextCat = detectCategoryFromHeader(line);
+          if (nextCat) currentCategory = nextCat;
           pendingPerson = '';
           continue;
         }
 
         const parsed = extractDateRangeFromLine(line, currentYear);
         if (parsed) {
-          let lineCategory = currentCategory;
-          if (/(외박|외출)/.test(line) || /(외박|외출)/.test(pendingPerson)) lineCategory = 'PASS';
-          else if (/(휴가|연가|포상|위로)/.test(line) || /(휴가|연가|포상|위로)/.test(pendingPerson)) lineCategory = 'LEAVE';
-
           const cleanLabel = (parsed.label || pendingPerson || '인원 미상')
             .replace(/^(휴가|연가|포상|위로|외박|외출)[,·•\s]*/g, '')
             .trim() || '인원 미상';
 
+          // 현재 줄은 '전환 이전'의 currentCategory로 기록
           results.push({
-            category: lineCategory,
+            category: currentCategory,
             label: cleanLabel,
             start: parsed.start,
             end: parsed.end
           });
           pendingPerson = '';
+
+          // 날짜 뒤에 붙어 있던 헤더가 있다면 이 줄이 끝난 뒤 다음 줄부터 새 카테고리로 전환
+          if (trailingHeader) {
+            const nextCat = detectCategoryFromHeader(trailingHeader);
+            if (nextCat) currentCategory = nextCat;
+          }
         } else {
           pendingPerson = line;
+          if (trailingHeader) {
+            const nextCat = detectCategoryFromHeader(trailingHeader);
+            if (nextCat) currentCategory = nextCat;
+          }
         }
       }
 
@@ -864,14 +895,15 @@
 
     function loadSample() {
       const sample = `12월 휴가
-이병 가나다
-12/1~12/13
-일병 꽉휼테
-12/212/13
-상병 테스트
-12/7 12/13
-병장 해볼까
-12/6-12/13`;
+이병 가나다 12/1~12/13
+일병 꽉휼테 12/212/13
+상병 테스트 12/7 12/13
+병장 해볼까 12/6-12/13
+상병 김도현 12/10 ~12/18외박,외출
+병장 박지훈 12/2 ~ 12/3
+일병 최민재 12/12-12/13
+상병 정우진 12/13 12/14
+이병 한서준 12/20~12/21`;
       document.getElementById('rawInput').value = sample;
       handleInput();
     }
