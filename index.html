@@ -517,7 +517,7 @@
           <button type="button" class="btn-mini" onclick="clearAll()">초기화</button>
         </div>
       </div>
-      <textarea id="rawInput" placeholder="예시:&#10;12월 휴가&#10;이병 가나다 12/1~12/13&#10;일병 꽉휼테 12/212/13&#10;상병 테스트 12/7 12/13&#10;병장 해볼까 12/6-12/13&#10;상병 김도현 12/10 ~12/18외박,외출&#10;병장 박지훈 12/2 ~ 12/3" oninput="handleInput()"></textarea>
+      <textarea id="rawInput" placeholder="예시:&#10;12월 휴가&#10;이병 가나다 12/1~12/13&#10;일병 꽉휼테 12/212/13&#10;상병 테스트 12/7 12/13&#10;병장 해볼까 12/6-12/13&#10;상병 김도현 12/1012/18외박,외출&#10;병장 박지훈 12/2 ~ 12/3" oninput="handleInput()"></textarea>
     </div>
 
     <div class="card">
@@ -560,8 +560,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v4';
-    const STORAGE_KEY_CONFIG = 'to_calc_config_v4';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v5';
+    const STORAGE_KEY_CONFIG = 'to_calc_config_v5';
 
     const now = new Date();
     let headcount = 30;
@@ -709,8 +709,22 @@
       return candidates[0];
     }
 
-    // 줄 끝에 붙은 새 카테고리 헤더(예: "12/10 ~12/18외박,외출")를 분리
+    // 공백 없이 붙은 날짜+카테고리 토큰(예: "12/1012/18외박,외출")과 일반 꼬리 헤더("12/10 ~12/18외박,외출") 모두 분리
     function splitTrailingCategoryHeader(line) {
+      const gluedDateTailRegex = /^(\d{1,2}[./-]\d{1,2}(?:[./-]\d{1,2})?)(외박\s*[,·•/]?\s*외출|외출\s*[,·•/]?\s*외박|외박|외출|휴가|연가|포상|위로|청원)$/;
+      const tokens = line.split(/\s+/);
+      for (let i = 0; i < tokens.length; i++) {
+        const gm = tokens[i].match(gluedDateTailRegex);
+        if (gm) {
+          const beforeTokens = tokens.slice(0, i);
+          const afterTokens = tokens.slice(i + 1);
+          const rebuiltBody = [...beforeTokens, gm[1], ...afterTokens].join(' ').trim();
+          if (rebuiltBody.length > 0) {
+            return { bodyLine: rebuiltBody, trailingHeader: gm[2].trim() };
+          }
+        }
+      }
+
       const trailingRegex = /(?:^|\s)((?:\d{1,2}월\s*)?(?:외박\s*[,·•/]?\s*외출|외출\s*[,·•/]?\s*외박|외박|외출|휴가|연가|포상|위로|청원))\s*$/;
       const match = line.match(trailingRegex);
       if (!match) return { bodyLine: line, trailingHeader: '' };
@@ -718,7 +732,6 @@
       const candidateHeader = match[1].trim();
       const bodyPart = line.slice(0, match.index).trim();
 
-      // 앞에 이름/날짜가 붙어 있는 경우만 "뒤에 붙은 헤더"로 분리
       if (bodyPart.length > 0) {
         return { bodyLine: bodyPart, trailingHeader: candidateHeader };
       }
@@ -802,7 +815,6 @@
             .replace(/^(휴가|연가|포상|위로|외박|외출)[,·•\s]*/g, '')
             .trim() || '인원 미상';
 
-          // 현재 줄은 '전환 이전'의 currentCategory로 기록
           results.push({
             category: currentCategory,
             label: cleanLabel,
@@ -811,7 +823,6 @@
           });
           pendingPerson = '';
 
-          // 날짜 뒤에 붙어 있던 헤더가 있다면 이 줄이 끝난 뒤 다음 줄부터 새 카테고리로 전환
           if (trailingHeader) {
             const nextCat = detectCategoryFromHeader(trailingHeader);
             if (nextCat) currentCategory = nextCat;
@@ -899,7 +910,7 @@
 일병 꽉휼테 12/212/13
 상병 테스트 12/7 12/13
 병장 해볼까 12/6-12/13
-상병 김도현 12/10 ~12/18외박,외출
+상병 김도현 12/1012/18외박,외출
 병장 박지훈 12/2 ~ 12/3
 일병 최민재 12/12-12/13
 상병 정우진 12/13 12/14
