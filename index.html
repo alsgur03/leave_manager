@@ -668,8 +668,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v11';
-    const STORAGE_KEY_CONFIG = 'to_calc_config_v11';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v12';
+    const STORAGE_KEY_CONFIG = 'to_calc_config_v12';
 
     const now = new Date();
     let headcount = 20;
@@ -763,18 +763,22 @@
       return dt.getFullYear() === y && dt.getMonth() === m1to12 - 1 && dt.getDate() === d;
     }
 
-    function resolveYearForMonth(m1to12, baseYear, contextMonth1to12) {
-      if (contextMonth1to12 >= 11 && m1to12 <= 2) return baseYear + 1;
-      if (contextMonth1to12 <= 2 && m1to12 >= 11) return baseYear - 1;
-      return baseYear;
-    }
+    // 직전 일정의 시작 연·월을 기준으로 연도 역행 없이 다음 해로 자연스럽게 이어지게 계산
+    function buildRange(sM, sD, eM, eD, prevYear, prevMonth1to12) {
+      let sY = prevYear;
+      if (prevMonth1to12 !== null) {
+        if (sM < prevMonth1to12) {
+          sY = prevYear + 1;
+        } else if (prevMonth1to12 === 1 && sM >= 11) {
+          sY = prevYear - 1;
+        }
+      }
 
-    function buildRange(sM, sD, eM, eD, contextYear, contextMonth1to12) {
-      const sY = resolveYearForMonth(sM, contextYear, contextMonth1to12 || sM);
-      let eY = resolveYearForMonth(eM, sY, sM);
-      if (eY === sY && (eM < sM || (eM === sM && eD < sD))) {
+      let eY = sY;
+      if (eM < sM || (eM === sM && eD < sD)) {
         eY = sY + 1;
       }
+
       if (!isValidCalendarDate(sY, sM, sD) || !isValidCalendarDate(eY, eM, eD)) return null;
 
       const start = new Date(sY, sM - 1, sD);
@@ -782,10 +786,10 @@
       if (start > end) return null;
 
       const diffDays = Math.round((end - start) / (1000 * 60 * 60 * 24));
-      return { start, end, diffDays };
+      return { start, end, diffDays, startYear: sY, startMonth: sM };
     }
 
-    function extractGluedRange(token, contextYear, contextMonth1to12) {
+    function extractGluedRange(token, prevYear, prevMonth1to12) {
       const candidates = [];
       const gluedRegex = /^(\d{1,2})[./-](\d{1,2})(\d{1,2})[./-](\d{1,2})$/;
       const m = token.match(gluedRegex);
@@ -807,7 +811,7 @@
         ];
 
         for (const sp of splits) {
-          const range = buildRange(sp.sM, sp.sD, sp.eM, sp.eD, contextYear, contextMonth1to12);
+          const range = buildRange(sp.sM, sp.sD, sp.eM, sp.eD, prevYear, prevMonth1to12);
           if (!range) continue;
 
           let score = 100;
@@ -878,7 +882,7 @@
       return isMonthHeader || isPureCategory;
     }
 
-    function extractDateRangeFromLine(line, contextYear, contextMonth1to12) {
+    function extractDateRangeFromLine(line, prevYear, prevMonth1to12) {
       const separatedRegex = /(\d{1,2})[./-](\d{1,2})\s*(?:~|-|부터|\s+)\s*(\d{1,2})[./-](\d{1,2})/;
       const sepMatch = line.match(separatedRegex);
       if (sepMatch) {
@@ -887,8 +891,8 @@
           parseInt(sepMatch[2], 10),
           parseInt(sepMatch[3], 10),
           parseInt(sepMatch[4], 10),
-          contextYear,
-          contextMonth1to12
+          prevYear,
+          prevMonth1to12
         );
         if (range) {
           const label = line.replace(sepMatch[0], ' ').replace(/\s+/g, ' ').trim();
@@ -898,7 +902,7 @@
 
       const tokens = line.split(/\s+/);
       for (let i = 0; i < tokens.length; i++) {
-        const glued = extractGluedRange(tokens[i], contextYear, contextMonth1to12);
+        const glued = extractGluedRange(tokens[i], prevYear, prevMonth1to12);
         if (glued) {
           const restTokens = tokens.filter((_, idx) => idx !== i);
           const label = restTokens.join(' ').trim();
@@ -911,7 +915,7 @@
       if (singleMatch) {
         const sM = parseInt(singleMatch[1], 10);
         const sD = parseInt(singleMatch[2], 10);
-        const range = buildRange(sM, sD, sM, sD, contextYear, contextMonth1to12);
+        const range = buildRange(sM, sD, sM, sD, prevYear, prevMonth1to12);
         if (range) {
           const label = line.replace(singleMatch[0], ' ').replace(/\s+/g, ' ').trim();
           return { ...range, label };
@@ -933,7 +937,8 @@
     function parseScheduleText(text) {
       const rawLines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       let currentCategory = 'LEAVE';
-      let contextMonth = now.getMonth() + 1;
+      let prevYear = now.getFullYear();
+      let prevMonth = null;
       let pendingPerson = '';
       const results = [];
 
@@ -945,12 +950,17 @@
           const nextCat = detectCategoryFromHeader(line);
           if (nextCat) currentCategory = nextCat;
           const nextMonth = extractMonthFromHeader(line);
-          if (nextMonth) contextMonth = nextMonth;
+          if (nextMonth) {
+            if (prevMonth !== null && nextMonth < prevMonth) {
+              prevYear += 1;
+            }
+            prevMonth = nextMonth;
+          }
           pendingPerson = '';
           continue;
         }
 
-        const parsed = extractDateRangeFromLine(line, currentYear, contextMonth);
+        const parsed = extractDateRangeFromLine(line, prevYear, prevMonth);
         if (parsed) {
           const cleanLabel = cleanPersonLabel(parsed.label || pendingPerson);
 
@@ -960,13 +970,21 @@
             start: parsed.start,
             end: parsed.end
           });
+
+          prevYear = parsed.startYear;
+          prevMonth = parsed.startMonth;
           pendingPerson = '';
 
           if (trailingHeader) {
             const nextCat = detectCategoryFromHeader(trailingHeader);
             if (nextCat) currentCategory = nextCat;
             const nextMonth = extractMonthFromHeader(trailingHeader);
-            if (nextMonth) contextMonth = nextMonth;
+            if (nextMonth) {
+              if (prevMonth !== null && nextMonth < prevMonth) {
+                prevYear += 1;
+              }
+              prevMonth = nextMonth;
+            }
           }
         } else {
           pendingPerson = cleanPersonLabel(line);
@@ -974,7 +992,12 @@
             const nextCat = detectCategoryFromHeader(trailingHeader);
             if (nextCat) currentCategory = nextCat;
             const nextMonth = extractMonthFromHeader(trailingHeader);
-            if (nextMonth) contextMonth = nextMonth;
+            if (nextMonth) {
+              if (prevMonth !== null && nextMonth < prevMonth) {
+                prevYear += 1;
+              }
+              prevMonth = nextMonth;
+            }
           }
         }
       }
