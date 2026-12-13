@@ -8,7 +8,6 @@
     :root {
       --bg-body: #090e17;
       --bg-card: #111827;
-      --bg-cell-empty: #131c2b;
       --bg-cell-avail: #0c2622;
       --border-avail: #145347;
       --text-avail: #10b981;
@@ -285,7 +284,6 @@
       justify-content: space-between;
       cursor: pointer;
       border: 1px solid #1e293b;
-      background-color: var(--bg-cell-empty);
       transition: transform 0.1s ease;
     }
 
@@ -293,11 +291,6 @@
       background: transparent;
       border: none;
       cursor: default;
-    }
-
-    .day-cell.status-free {
-      background-color: var(--bg-cell-empty);
-      border-color: #1e293b;
     }
 
     .day-cell.status-avail {
@@ -323,7 +316,7 @@
     }
 
     .day-status {
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 700;
       line-height: 1.1;
       white-space: nowrap;
@@ -331,7 +324,6 @@
       text-overflow: ellipsis;
     }
 
-    .status-free .day-status { color: #4b5563; font-weight: 500; }
     .status-avail .day-status { color: var(--text-avail); }
     .status-full .day-status { color: var(--text-full); }
 
@@ -358,7 +350,7 @@
       }
 
       .day-status {
-        font-size: 9px;
+        font-size: 10px;
       }
     }
 
@@ -367,7 +359,6 @@
       padding-top: 12px;
       border-top: 1px solid var(--border-subtle);
       display: flex;
-      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
@@ -376,7 +367,7 @@
     .legend {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       font-size: 11px;
       color: #9ca3af;
     }
@@ -384,7 +375,7 @@
     .legend-item {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
     }
 
     .dot {
@@ -395,7 +386,6 @@
 
     .dot.green { background-color: var(--accent-green); }
     .dot.red { background-color: var(--text-full); }
-    .dot.gray { background-color: #4b5563; }
 
     .mode-toggle {
       display: flex;
@@ -409,11 +399,12 @@
       background: transparent;
       border: none;
       color: #9ca3af;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
-      padding: 5px 9px;
+      padding: 6px 12px;
       border-radius: 6px;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .mode-toggle button.active {
@@ -617,14 +608,12 @@
 
       <div class="cal-footer">
         <div class="legend">
-          <div class="legend-item"><span class="dot green"></span>신청 가능</div>
-          <div class="legend-item"><span class="dot red"></span>신청 불가능</div>
-          <div class="legend-item"><span class="dot gray"></span>여유</div>
+          <div class="legend-item"><span class="dot green"></span>가능</div>
+          <div class="legend-item"><span class="dot red"></span>불가능</div>
         </div>
 
         <div class="mode-toggle" id="modeToggle">
-          <button type="button" class="active" data-mode="ALL" onclick="setMode('ALL')">전체</button>
-          <button type="button" data-mode="LEAVE" onclick="setMode('LEAVE')">휴가</button>
+          <button type="button" class="active" data-mode="LEAVE" onclick="setMode('LEAVE')">휴가</button>
           <button type="button" data-mode="PASS" onclick="setMode('PASS')">외출•외박</button>
         </div>
       </div>
@@ -653,8 +642,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v7';
-    const STORAGE_KEY_CONFIG = 'to_calc_config_v7';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v8';
+    const STORAGE_KEY_CONFIG = 'to_calc_config_v8';
 
     const now = new Date();
     let headcount = 20;
@@ -662,7 +651,8 @@
     let passPct = 35;
     let currentYear = now.getFullYear();
     let currentMonth = now.getMonth();
-    let filterMode = 'ALL';
+    // 'LEAVE' 버튼을 누르면 휴가 TO 기준 판정, 'PASS' 버튼을 누르면 외출•외박 TO 기준 판정 (표시는 둘 다 합산)
+    let toStandardMode = 'LEAVE';
     let parsedRecords = [];
     let selectedDateStr = null;
     let searchQuery = '';
@@ -676,9 +666,11 @@
     }
 
     function getActiveTO() {
-      if (filterMode === 'LEAVE') return getLeaveTO();
-      if (filterMode === 'PASS') return getPassTO();
-      return getLeaveTO() + getPassTO();
+      return toStandardMode === 'PASS' ? getPassTO() : getLeaveTO();
+    }
+
+    function getActiveStandardLabel() {
+      return toStandardMode === 'PASS' ? '외출•외박 TO' : '휴가 TO';
     }
 
     function syncToInputsAndPills() {
@@ -816,7 +808,6 @@
       return monthNum >= 1 && monthNum <= 12 ? monthNum : null;
     }
 
-    // 줄 끝에 특수문자(▪️, ■ 등)와 함께 붙은 헤더(예: "1/2 ~ 1/3■ 12월 휴가")를 분리하여 데이터 오염 방지
     function splitTrailingCategoryHeader(line) {
       const bulletPrefix = '[▪️■●◆▶•★☆※▶►▪▫]+\\s*';
       const headerCore = '(?:\\d{1,2}\\s*월\\s*)?(?:외박\\s*[,·•/\\s]*\\s*외출|외출\\s*[,·•/\\s]*\\s*외박|외박|외출|휴가|연가|포상|위로|청원)';
@@ -852,7 +843,6 @@
       const hasRank = /(이병|일병|상병|병장|하사|중사|상사|원사|소위|중위|대위)/.test(stripped);
       if (hasRank) return false;
 
-      // "12월 휴가", "▪️ 1월 외출 외박", "■ 2월 휴가", "외박, 외출" 등
       const isMonthHeader = /^\d{1,2}\s*월\s*(휴가|연가|포상|위로|청원|외박|외출)/.test(stripped);
       const isPureCategory = /^(외박\s*[,·•/\\s]*\s*외출|외출\s*[,·•/\\s]*\s*외박|외박|외출|휴가|연가|포상|위로|청원)$/.test(stripped);
       return isMonthHeader || isPureCategory;
@@ -995,7 +985,7 @@
     }
 
     function setMode(mode) {
-      filterMode = mode;
+      toStandardMode = mode;
       document.querySelectorAll('#modeToggle button').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.mode === mode);
       });
@@ -1098,10 +1088,10 @@
       renderBottomPanel();
     }
 
+    // 휴가 + 외출•외박 데이터를 함께 모아 반환
     function getRecordsForDate(dateObj) {
       const targetTime = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
       return parsedRecords.filter(rec => {
-        if (filterMode !== 'ALL' && rec.category !== filterMode) return false;
         return targetTime >= rec.start.getTime() && targetTime <= rec.end.getTime();
       });
     }
@@ -1130,13 +1120,10 @@
         const dateKey = formatDateKey(currentYear, currentMonth, day);
         const activeList = getRecordsForDate(dateObj);
         const count = activeList.length;
+        const isAvailable = count < activeTO;
 
         const cell = document.createElement('div');
-        cell.className = 'day-cell';
-
-        if (count === 0) cell.classList.add('status-free');
-        else if (count < activeTO) cell.classList.add('status-avail');
-        else cell.classList.add('status-full');
+        cell.className = 'day-cell ' + (isAvailable ? 'status-avail' : 'status-full');
 
         if (selectedDateStr === dateKey) cell.classList.add('selected');
 
@@ -1146,7 +1133,7 @@
 
         const statusEl = document.createElement('div');
         statusEl.className = 'day-status';
-        statusEl.textContent = count === 0 ? '여유' : `${count}명`;
+        statusEl.textContent = isAvailable ? '가능' : '불가능';
 
         cell.appendChild(numEl);
         cell.appendChild(statusEl);
@@ -1222,17 +1209,18 @@
       const dateObj = new Date(y, m - 1, d);
       const list = getRecordsForDate(dateObj);
       const activeTO = getActiveTO();
-      const remain = activeTO - list.length;
+      const isAvailable = list.length < activeTO;
+      const stdLabel = getActiveStandardLabel();
 
       document.getElementById('detailDateTitle').textContent = `${m}월 ${d}일 출타 현황`;
       const summaryEl = document.getElementById('detailSummary');
 
-      if (remain > 0) {
+      if (isAvailable) {
         summaryEl.style.color = 'var(--accent-green)';
-        summaryEl.textContent = `출타 ${list.length}명 / 잔여 TO ${remain}명 (기준 ${activeTO}명)`;
+        summaryEl.textContent = `가능 (합산 ${list.length}명 / ${stdLabel} ${activeTO}명)`;
       } else {
         summaryEl.style.color = 'var(--text-full)';
-        summaryEl.textContent = `출타 ${list.length}명 / 잔여 TO 0명 (기준 ${activeTO}명 초과·불가)`;
+        summaryEl.textContent = `불가능 (합산 ${list.length}명 / ${stdLabel} ${activeTO}명)`;
       }
 
       const listEl = document.getElementById('detailList');
