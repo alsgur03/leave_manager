@@ -668,8 +668,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v10';
-    const STORAGE_KEY_CONFIG = 'to_calc_config_v10';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v11';
+    const STORAGE_KEY_CONFIG = 'to_calc_config_v11';
 
     const now = new Date();
     let headcount = 20;
@@ -1004,10 +1004,6 @@
         if (savedText) {
           document.getElementById('rawInput').value = savedText;
           parsedRecords = parseScheduleText(savedText);
-          if (parsedRecords.length > 0) {
-            currentYear = parsedRecords[0].start.getFullYear();
-            currentMonth = parsedRecords[0].start.getMonth();
-          }
         }
       } catch (e) {
         syncToInputsAndPills();
@@ -1098,11 +1094,6 @@
       const text = document.getElementById('rawInput').value;
       saveToStorage();
       parsedRecords = parseScheduleText(text);
-
-      if (parsedRecords.length > 0) {
-        currentYear = parsedRecords[0].start.getFullYear();
-        currentMonth = parsedRecords[0].start.getMonth();
-      }
       renderCalendar();
       renderBottomPanel();
     }
