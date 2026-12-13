@@ -35,11 +35,13 @@
       justify-content: center;
       padding: 16px;
       min-height: 100vh;
+      overflow-x: hidden;
     }
 
     .app-container {
       width: 100%;
       max-width: 460px;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -77,6 +79,7 @@
       border: 1px solid var(--border-subtle);
       border-radius: 14px;
       padding: 14px;
+      min-width: 0;
     }
 
     .to-grid {
@@ -226,7 +229,7 @@
       border: 1px solid var(--border-subtle);
       border-radius: 10px;
       padding: 10px 14px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .cal-nav button {
@@ -249,12 +252,16 @@
 
     .weekdays {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       text-align: center;
       font-size: 11px;
       font-weight: 700;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       color: #9ca3af;
+    }
+
+    .weekdays div {
+      min-width: 0;
     }
 
     .weekdays div:first-child { color: #ef4444; }
@@ -262,11 +269,14 @@
 
     .days-grid {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 6px;
+      width: 100%;
+      min-width: 0;
     }
 
     .day-cell {
+      min-width: 0;
       aspect-ratio: 1 / 1.25;
       border-radius: 8px;
       padding: 6px;
@@ -309,16 +319,48 @@
       font-size: 12px;
       font-weight: 600;
       color: #e5e7eb;
+      line-height: 1.1;
     }
 
     .day-status {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .status-free .day-status { color: #4b5563; font-weight: 500; }
     .status-avail .day-status { color: var(--text-avail); }
     .status-full .day-status { color: var(--text-full); }
+
+    @media (max-width: 400px) {
+      body {
+        padding: 10px;
+      }
+
+      .card {
+        padding: 10px;
+      }
+
+      .days-grid {
+        gap: 4px;
+      }
+
+      .day-cell {
+        padding: 4px;
+        border-radius: 6px;
+      }
+
+      .day-num {
+        font-size: 11px;
+      }
+
+      .day-status {
+        font-size: 9px;
+      }
+    }
 
     .cal-footer {
       margin-top: 14px;
@@ -709,7 +751,6 @@
       return candidates[0];
     }
 
-    // 공백 없이 붙은 날짜+카테고리 토큰(예: "12/1012/18외박,외출")과 일반 꼬리 헤더("12/10 ~12/18외박,외출") 모두 분리
     function splitTrailingCategoryHeader(line) {
       const gluedDateTailRegex = /^(\d{1,2}[./-]\d{1,2}(?:[./-]\d{1,2})?)(외박\s*[,·•/]?\s*외출|외출\s*[,·•/]?\s*외박|외박|외출|휴가|연가|포상|위로|청원)$/;
       const tokens = line.split(/\s+/);
