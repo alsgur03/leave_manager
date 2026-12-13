@@ -8,6 +8,8 @@
     :root {
       --bg-body: #090e17;
       --bg-card: #111827;
+      --bg-cell-empty: #131c2b;
+      --border-empty: #1e293b;
       --bg-cell-avail: #0c2622;
       --border-avail: #145347;
       --text-avail: #10b981;
@@ -174,6 +176,8 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .paste-header label {
@@ -184,7 +188,8 @@
 
     .btn-group-mini {
       display: flex;
-      gap: 6px;
+      gap: 5px;
+      flex-wrap: wrap;
     }
 
     .btn-mini {
@@ -192,7 +197,7 @@
       color: #9ca3af;
       border: 1px solid #374151;
       border-radius: 6px;
-      padding: 4px 8px;
+      padding: 4px 7px;
       font-size: 11px;
       cursor: pointer;
     }
@@ -202,8 +207,17 @@
       border-color: #4b5563;
     }
 
+    .textarea-wrap {
+      width: 100%;
+      overflow: hidden;
+    }
+
     textarea {
       width: 100%;
+      max-width: 100%;
+      min-width: 100%;
+      min-height: 95px;
+      max-height: 520px;
       height: 150px;
       background-color: #0b111d;
       border: 1px solid var(--border-subtle);
@@ -214,6 +228,7 @@
       line-height: 1.5;
       resize: vertical;
       outline: none;
+      display: block;
     }
 
     textarea:focus {
@@ -278,12 +293,13 @@
       min-width: 0;
       aspect-ratio: 1 / 1.25;
       border-radius: 8px;
-      padding: 6px;
+      padding: 5px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       cursor: pointer;
-      border: 1px solid #1e293b;
+      border: 1px solid var(--border-empty);
+      background-color: var(--bg-cell-empty);
       transition: transform 0.1s ease;
     }
 
@@ -291,6 +307,11 @@
       background: transparent;
       border: none;
       cursor: default;
+    }
+
+    .day-cell.status-empty {
+      background-color: var(--bg-cell-empty);
+      border-color: var(--border-empty);
     }
 
     .day-cell.status-avail {
@@ -316,9 +337,9 @@
     }
 
     .day-status {
-      font-size: 11px;
+      font-size: 9.5px;
       font-weight: 700;
-      line-height: 1.1;
+      line-height: 1.15;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -350,7 +371,7 @@
       }
 
       .day-status {
-        font-size: 10px;
+        font-size: 8.5px;
       }
     }
 
@@ -586,11 +607,16 @@
       <div class="paste-header">
         <label for="rawInput">출타 일정 붙여넣기</label>
         <div class="btn-group-mini">
+          <button type="button" class="btn-mini" onclick="setTextareaHeight(105)">작게</button>
+          <button type="button" class="btn-mini" onclick="setTextareaHeight(150)">기본</button>
+          <button type="button" class="btn-mini" onclick="setTextareaHeight(280)">크게</button>
           <button type="button" class="btn-mini" onclick="loadSample()">예시 넣기</button>
           <button type="button" class="btn-mini" onclick="clearAll()">초기화</button>
         </div>
       </div>
-      <textarea id="rawInput" placeholder="예시:&#10;▪️ 1월 외출 외박&#10;일병 이거지&#10;1/2~1/3&#10;병장 정지정지&#10;1/2 ~ 1/3■ 12월 휴가" oninput="handleInput()"></textarea>
+      <div class="textarea-wrap">
+        <textarea id="rawInput" placeholder="예시:&#10;▪️ 1월 외출 외박&#10;일병 이거지&#10;1/2~1/3&#10;병장 정지정지&#10;1/2 ~ 1/3■ 12월 휴가" oninput="handleInput()"></textarea>
+      </div>
     </div>
 
     <div class="card">
@@ -642,8 +668,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v8';
-    const STORAGE_KEY_CONFIG = 'to_calc_config_v8';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v9';
+    const STORAGE_KEY_CONFIG = 'to_calc_config_v9';
 
     const now = new Date();
     let headcount = 20;
@@ -651,7 +677,6 @@
     let passPct = 35;
     let currentYear = now.getFullYear();
     let currentMonth = now.getMonth();
-    // 'LEAVE' 버튼을 누르면 휴가 TO 기준 판정, 'PASS' 버튼을 누르면 외출•외박 TO 기준 판정 (표시는 둘 다 합산)
     let toStandardMode = 'LEAVE';
     let parsedRecords = [];
     let selectedDateStr = null;
@@ -671,6 +696,11 @@
 
     function getActiveStandardLabel() {
       return toStandardMode === 'PASS' ? '외출•외박 TO' : '휴가 TO';
+    }
+
+    function setTextareaHeight(px) {
+      const ta = document.getElementById('rawInput');
+      ta.style.height = px + 'px';
     }
 
     function syncToInputsAndPills() {
@@ -1088,7 +1118,6 @@
       renderBottomPanel();
     }
 
-    // 휴가 + 외출•외박 데이터를 함께 모아 반환
     function getRecordsForDate(dateObj) {
       const targetTime = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
       return parsedRecords.filter(rec => {
@@ -1120,23 +1149,28 @@
         const dateKey = formatDateKey(currentYear, currentMonth, day);
         const activeList = getRecordsForDate(dateObj);
         const count = activeList.length;
-        const isAvailable = count < activeTO;
 
         const cell = document.createElement('div');
-        cell.className = 'day-cell ' + (isAvailable ? 'status-avail' : 'status-full');
-
-        if (selectedDateStr === dateKey) cell.classList.add('selected');
+        cell.className = 'day-cell';
 
         const numEl = document.createElement('div');
         numEl.className = 'day-num';
         numEl.textContent = day;
-
-        const statusEl = document.createElement('div');
-        statusEl.className = 'day-status';
-        statusEl.textContent = isAvailable ? '가능' : '불가능';
-
         cell.appendChild(numEl);
-        cell.appendChild(statusEl);
+
+        if (count === 0) {
+          cell.classList.add('status-empty');
+        } else {
+          const isAvailable = count < activeTO;
+          cell.classList.add(isAvailable ? 'status-avail' : 'status-full');
+
+          const statusEl = document.createElement('div');
+          statusEl.className = 'day-status';
+          statusEl.textContent = `${count}명 · ${isAvailable ? '가능' : '불가능'}`;
+          cell.appendChild(statusEl);
+        }
+
+        if (selectedDateStr === dateKey) cell.classList.add('selected');
 
         cell.onclick = () => {
           selectedDateStr = dateKey;
