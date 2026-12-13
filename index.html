@@ -426,6 +426,46 @@
       font-size: 13px;
     }
 
+    .search-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .search-input {
+      flex: 1;
+      background: #0b111d;
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--text-main);
+      font-size: 12px;
+      outline: none;
+      min-width: 0;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-green);
+    }
+
+    .btn-clear-search {
+      background: #1f2937;
+      color: #d1d5db;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-clear-search:hover {
+      color: #fff;
+      border-color: #4b5563;
+    }
+
     .detail-header {
       display: flex;
       justify-content: space-between;
@@ -513,7 +553,7 @@
         <div class="stepper">
           <button type="button" onclick="stepHeadcount(-1)">-</button>
           <div class="num-input-wrap">
-            <input id="headcountInput" type="number" min="1" max="999" value="30" oninput="onHeadcountInput()" />
+            <input id="headcountInput" type="number" min="1" max="999" value="20" oninput="onHeadcountInput()" />
             <span>명</span>
           </div>
           <button type="button" onclick="stepHeadcount(1)">+</button>
@@ -523,7 +563,7 @@
       <div class="to-row">
         <div class="to-title-wrap">
           <span class="to-name">휴가</span>
-          <span class="to-calc-pill" id="leaveToPill">TO 6명</span>
+          <span class="to-calc-pill" id="leaveToPill">TO 4명</span>
         </div>
         <div class="stepper">
           <button type="button" onclick="stepPercent('LEAVE', -5)">-</button>
@@ -538,12 +578,12 @@
       <div class="to-row">
         <div class="to-title-wrap">
           <span class="to-name">외출•외박</span>
-          <span class="to-calc-pill" id="passToPill">TO 3명</span>
+          <span class="to-calc-pill" id="passToPill">TO 7명</span>
         </div>
         <div class="stepper">
           <button type="button" onclick="stepPercent('PASS', -5)">-</button>
           <div class="num-input-wrap">
-            <input id="passPctInput" type="number" min="0" max="100" value="10" oninput="onPercentInput('PASS')" />
+            <input id="passPctInput" type="number" min="0" max="100" value="35" oninput="onPercentInput('PASS')" />
             <span>%</span>
           </div>
           <button type="button" onclick="stepPercent('PASS', 5)">+</button>
@@ -591,29 +631,41 @@
     </div>
 
     <div class="card detail-box" id="detailBox">
+      <div class="search-bar">
+        <input
+          id="personSearchInput"
+          class="search-input"
+          type="text"
+          placeholder="이름·계급 검색 (예: 김도현, 꽉휼테) → 전체 일정 모아보기"
+          oninput="onSearchChange()"
+        />
+        <button type="button" class="btn-clear-search" onclick="clearSearch()">지우기</button>
+      </div>
+
       <div class="detail-header">
         <span id="detailDateTitle">날짜를 선택하세요</span>
         <span id="detailSummary" style="color: var(--accent-green);"></span>
       </div>
       <div class="detail-list" id="detailList">
-        <div style="color: var(--text-muted); font-size: 12px;">달력에서 날짜를 누르면 해당일 출타 종류 · 관등성명 · 출타일이 표시됩니다.</div>
+        <div style="color: var(--text-muted); font-size: 12px;">달력에서 날짜를 누르거나 상단 검색창에 이름을 입력해 보세요.</div>
       </div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v5';
-    const STORAGE_KEY_CONFIG = 'to_calc_config_v5';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v6';
+    const STORAGE_KEY_CONFIG = 'to_calc_config_v6';
 
     const now = new Date();
-    let headcount = 30;
+    let headcount = 20;
     let leavePct = 20;
-    let passPct = 10;
+    let passPct = 35;
     let currentYear = now.getFullYear();
     let currentMonth = now.getMonth();
     let filterMode = 'ALL';
     let parsedRecords = [];
     let selectedDateStr = null;
+    let searchQuery = '';
 
     function getLeaveTO() {
       return Math.floor((headcount * leavePct) / 100);
@@ -643,7 +695,7 @@
       syncToInputsAndPills();
       saveToStorage();
       renderCalendar();
-      if (selectedDateStr) renderDetail(selectedDateStr);
+      renderBottomPanel();
     }
 
     function onHeadcountInput() {
@@ -653,7 +705,7 @@
       document.getElementById('passToPill').textContent = `TO ${getPassTO()}명`;
       saveToStorage();
       renderCalendar();
-      if (selectedDateStr) renderDetail(selectedDateStr);
+      renderBottomPanel();
     }
 
     function stepPercent(type, delta) {
@@ -665,7 +717,7 @@
       syncToInputsAndPills();
       saveToStorage();
       renderCalendar();
-      if (selectedDateStr) renderDetail(selectedDateStr);
+      renderBottomPanel();
     }
 
     function onPercentInput(type) {
@@ -680,7 +732,7 @@
       document.getElementById('passToPill').textContent = `TO ${getPassTO()}명`;
       saveToStorage();
       renderCalendar();
-      if (selectedDateStr) renderDetail(selectedDateStr);
+      renderBottomPanel();
     }
 
     function isValidCalendarDate(y, m1to12, d) {
@@ -751,38 +803,37 @@
       return candidates[0];
     }
 
-    function splitTrailingCategoryHeader(line) {
-      const gluedDateTailRegex = /^(\d{1,2}[./-]\d{1,2}(?:[./-]\d{1,2})?)(외박\s*[,·•/]?\s*외출|외출\s*[,·•/]?\s*외박|외박|외출|휴가|연가|포상|위로|청원)$/;
-      const tokens = line.split(/\s+/);
-      for (let i = 0; i < tokens.length; i++) {
-        const gm = tokens[i].match(gluedDateTailRegex);
-        if (gm) {
-          const beforeTokens = tokens.slice(0, i);
-          const afterTokens = tokens.slice(i + 1);
-          const rebuiltBody = [...beforeTokens, gm[1], ...afterTokens].join(' ').trim();
-          if (rebuiltBody.length > 0) {
-            return { bodyLine: rebuiltBody, trailingHeader: gm[2].trim() };
-          }
-        }
-      }
-
-      const trailingRegex = /(?:^|\s)((?:\d{1,2}월\s*)?(?:외박\s*[,·•/]?\s*외출|외출\s*[,·•/]?\s*외박|외박|외출|휴가|연가|포상|위로|청원))\s*$/;
-      const match = line.match(trailingRegex);
-      if (!match) return { bodyLine: line, trailingHeader: '' };
-
-      const candidateHeader = match[1].trim();
-      const bodyPart = line.slice(0, match.index).trim();
-
-      if (bodyPart.length > 0) {
-        return { bodyLine: bodyPart, trailingHeader: candidateHeader };
-      }
-      return { bodyLine: line, trailingHeader: '' };
-    }
-
     function detectCategoryFromHeader(text) {
       if (/(외박|외출)/.test(text)) return 'PASS';
       if (/(휴가|연가|포상|위로|청원)/.test(text)) return 'LEAVE';
       return null;
+    }
+
+    // 줄 끝에 붙은 새 카테고리 꼬리(예: "12/1012/18외박,외출" 또는 "12/10 ~12/18외박,외출")를 먼저 분리
+    function splitTrailingCategoryHeader(line) {
+      const catTailPattern = '((?:\\d{1,2}월\\s*)?(?:외박\\s*[,·•/]?\\s*외출|외출\\s*[,·•/]?\\s*외박|외박|외출|휴가|연가|포상|위로|청원))\\s*$';
+      const gluedTailRegex = new RegExp('(\\d{1,2}[./-]\\d{1,2}(?:[./-]\\d{1,2})?)' + catTailPattern);
+      const gm = line.match(gluedTailRegex);
+      if (gm) {
+        const tailStart = gm.index + gm[1].length;
+        const bodyPart = line.slice(0, tailStart).trim();
+        const tailPart = gm[2].trim();
+        if (bodyPart.length > 0 && tailPart.length > 0) {
+          return { bodyLine: bodyPart, trailingHeader: tailPart };
+        }
+      }
+
+      const spacedTailRegex = new RegExp('(?:^|\\s)' + catTailPattern);
+      const sm = line.match(spacedTailRegex);
+      if (sm) {
+        const bodyPart = line.slice(0, sm.index).trim();
+        const tailPart = sm[1].trim();
+        if (bodyPart.length > 0 && tailPart.length > 0) {
+          return { bodyLine: bodyPart, trailingHeader: tailPart };
+        }
+      }
+
+      return { bodyLine: line, trailingHeader: '' };
     }
 
     function extractDateRangeFromLine(line, contextYear) {
@@ -918,7 +969,7 @@
         btn.classList.toggle('active', btn.dataset.mode === mode);
       });
       renderCalendar();
-      if (selectedDateStr) renderDetail(selectedDateStr);
+      renderBottomPanel();
     }
 
     function moveMonth(delta) {
@@ -938,11 +989,8 @@
       parsedRecords = [];
       selectedDateStr = null;
       try { localStorage.removeItem(STORAGE_KEY_TEXT); } catch (e) {}
-      document.getElementById('detailDateTitle').textContent = '날짜를 선택하세요';
-      document.getElementById('detailSummary').textContent = '';
-      document.getElementById('detailList').innerHTML =
-        '<div style="color: var(--text-muted); font-size: 12px;">달력에서 날짜를 누르면 해당일 출타 종류 · 관등성명 · 출타일이 표시됩니다.</div>';
       renderCalendar();
+      renderBottomPanel();
     }
 
     function loadSample() {
@@ -970,7 +1018,18 @@
         currentMonth = parsedRecords[0].start.getMonth();
       }
       renderCalendar();
-      if (selectedDateStr) renderDetail(selectedDateStr);
+      renderBottomPanel();
+    }
+
+    function onSearchChange() {
+      searchQuery = document.getElementById('personSearchInput').value.trim();
+      renderBottomPanel();
+    }
+
+    function clearSearch() {
+      searchQuery = '';
+      document.getElementById('personSearchInput').value = '';
+      renderBottomPanel();
     }
 
     function getRecordsForDate(dateObj) {
@@ -1029,11 +1088,67 @@
         cell.onclick = () => {
           selectedDateStr = dateKey;
           renderCalendar();
-          renderDetail(dateKey);
+          renderBottomPanel();
         };
 
         grid.appendChild(cell);
       }
+    }
+
+    function renderBottomPanel() {
+      if (searchQuery) {
+        renderSearchResults(searchQuery);
+      } else if (selectedDateStr) {
+        renderDetail(selectedDateStr);
+      } else {
+        document.getElementById('detailDateTitle').textContent = '날짜를 선택하세요';
+        document.getElementById('detailSummary').textContent = '';
+        document.getElementById('detailList').innerHTML =
+          '<div style="color: var(--text-muted); font-size: 12px;">달력에서 날짜를 누르거나 상단 검색창에 이름을 입력해 보세요.</div>';
+      }
+    }
+
+    function renderSearchResults(query) {
+      const qLower = query.toLowerCase();
+      const matches = parsedRecords.filter(rec => rec.label.toLowerCase().includes(qLower));
+
+      document.getElementById('detailDateTitle').textContent = `"${query}" 출타 일정 모아보기`;
+      const summaryEl = document.getElementById('detailSummary');
+      summaryEl.style.color = 'var(--accent-green)';
+      summaryEl.textContent = `총 ${matches.length}건`;
+
+      const listEl = document.getElementById('detailList');
+      listEl.innerHTML = '';
+
+      if (matches.length === 0) {
+        listEl.innerHTML = '<div style="color: var(--text-muted); font-size: 12px;">일치하는 출타 일정이 없습니다.</div>';
+        return;
+      }
+
+      matches.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'person-tag';
+
+        const isPass = item.category === 'PASS';
+        const badgeText = isPass ? '외출•외박' : '휴가';
+        const badgeClass = isPass ? 'badge-pass' : 'badge-leave';
+
+        const sStr = `${item.start.getMonth() + 1}/${item.start.getDate()}`;
+        const eStr = `${item.end.getMonth() + 1}/${item.end.getDate()}`;
+        const daysCount = Math.round((item.end - item.start) / (1000 * 60 * 60 * 24)) + 1;
+        const periodStr = sStr === eStr
+          ? `출타일: ${sStr} (1일)`
+          : `출타일: ${sStr} ~ ${eStr} (${daysCount}일)`;
+
+        row.innerHTML = `
+          <div class="person-info">
+            <span class="badge-type ${badgeClass}">${badgeText}</span>
+            <span class="person-name">${escapeHtml(item.label)}</span>
+          </div>
+          <span class="person-period">${periodStr}</span>
+        `;
+        listEl.appendChild(row);
+      });
     }
 
     function renderDetail(dateKey) {
@@ -1093,6 +1208,7 @@
 
     loadFromStorage();
     renderCalendar();
+    renderBottomPanel();
   </script>
 </body>
 </html>
