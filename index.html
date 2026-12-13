@@ -205,7 +205,7 @@
 
     textarea {
       width: 100%;
-      height: 145px;
+      height: 150px;
       background-color: #0b111d;
       border: 1px solid var(--border-subtle);
       border-radius: 10px;
@@ -599,7 +599,7 @@
           <button type="button" class="btn-mini" onclick="clearAll()">초기화</button>
         </div>
       </div>
-      <textarea id="rawInput" placeholder="예시:&#10;12월 휴가&#10;이병 가나다 12/1~12/13&#10;일병 꽉휼테 12/212/13&#10;상병 테스트 12/7 12/13&#10;병장 해볼까 12/6-12/13&#10;상병 김도현 12/1012/18외박,외출&#10;병장 박지훈 12/2 ~ 12/3" oninput="handleInput()"></textarea>
+      <textarea id="rawInput" placeholder="예시:&#10;▪️ 1월 외출 외박&#10;일병 이거지&#10;1/2~1/3&#10;병장 정지정지&#10;1/2 ~ 1/3■ 12월 휴가" oninput="handleInput()"></textarea>
     </div>
 
     <div class="card">
@@ -636,7 +636,7 @@
           id="personSearchInput"
           class="search-input"
           type="text"
-          placeholder="이름·계급 검색 (예: 김도현, 꽉휼테) → 전체 일정 모아보기"
+          placeholder="이름·계급 검색 (예: 정지정지, 페이커) → 전체 일정 모아보기"
           oninput="onSearchChange()"
         />
         <button type="button" class="btn-clear-search" onclick="clearSearch()">지우기</button>
@@ -653,8 +653,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v6';
-    const STORAGE_KEY_CONFIG = 'to_calc_config_v6';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v7';
+    const STORAGE_KEY_CONFIG = 'to_calc_config_v7';
 
     const now = new Date();
     let headcount = 20;
@@ -747,8 +747,8 @@
       return baseYear;
     }
 
-    function buildRange(sM, sD, eM, eD, contextYear) {
-      const sY = resolveYearForMonth(sM, contextYear, contextYear === now.getFullYear() ? now.getMonth() + 1 : sM);
+    function buildRange(sM, sD, eM, eD, contextYear, contextMonth1to12) {
+      const sY = resolveYearForMonth(sM, contextYear, contextMonth1to12 || sM);
       let eY = resolveYearForMonth(eM, sY, sM);
       if (eY === sY && (eM < sM || (eM === sM && eD < sD))) {
         eY = sY + 1;
@@ -763,7 +763,7 @@
       return { start, end, diffDays };
     }
 
-    function extractGluedRange(token, contextYear) {
+    function extractGluedRange(token, contextYear, contextMonth1to12) {
       const candidates = [];
       const gluedRegex = /^(\d{1,2})[./-](\d{1,2})(\d{1,2})[./-](\d{1,2})$/;
       const m = token.match(gluedRegex);
@@ -785,7 +785,7 @@
         ];
 
         for (const sp of splits) {
-          const range = buildRange(sp.sM, sp.sD, sp.eM, sp.eD, contextYear);
+          const range = buildRange(sp.sM, sp.sD, sp.eM, sp.eD, contextYear, contextMonth1to12);
           if (!range) continue;
 
           let score = 100;
@@ -809,10 +809,20 @@
       return null;
     }
 
-    // 줄 끝에 붙은 새 카테고리 꼬리(예: "12/1012/18외박,외출" 또는 "12/10 ~12/18외박,외출")를 먼저 분리
+    function extractMonthFromHeader(text) {
+      const mm = text.match(/(\d{1,2})\s*월/);
+      if (!mm) return null;
+      const monthNum = parseInt(mm[1], 10);
+      return monthNum >= 1 && monthNum <= 12 ? monthNum : null;
+    }
+
+    // 줄 끝에 특수문자(▪️, ■ 등)와 함께 붙은 헤더(예: "1/2 ~ 1/3■ 12월 휴가")를 분리하여 데이터 오염 방지
     function splitTrailingCategoryHeader(line) {
-      const catTailPattern = '((?:\\d{1,2}월\\s*)?(?:외박\\s*[,·•/]?\\s*외출|외출\\s*[,·•/]?\\s*외박|외박|외출|휴가|연가|포상|위로|청원))\\s*$';
-      const gluedTailRegex = new RegExp('(\\d{1,2}[./-]\\d{1,2}(?:[./-]\\d{1,2})?)' + catTailPattern);
+      const bulletPrefix = '[▪️■●◆▶•★☆※▶►▪▫]+\\s*';
+      const headerCore = '(?:\\d{1,2}\\s*월\\s*)?(?:외박\\s*[,·•/\\s]*\\s*외출|외출\\s*[,·•/\\s]*\\s*외박|외박|외출|휴가|연가|포상|위로|청원)';
+      const tailPattern = `((?:${bulletPrefix})?${headerCore})\\s*$`;
+
+      const gluedTailRegex = new RegExp('(\\d{1,2}[./-]\\d{1,2}(?:[./-]\\d{1,2})?)' + tailPattern);
       const gm = line.match(gluedTailRegex);
       if (gm) {
         const tailStart = gm.index + gm[1].length;
@@ -823,10 +833,11 @@
         }
       }
 
-      const spacedTailRegex = new RegExp('(?:^|\\s)' + catTailPattern);
+      const spacedTailRegex = new RegExp('(?:^|\\s|[▪️■●◆▶•★☆※▶►▪▫])' + tailPattern);
       const sm = line.match(spacedTailRegex);
       if (sm) {
-        const bodyPart = line.slice(0, sm.index).trim();
+        const tailIdx = line.lastIndexOf(sm[1]);
+        const bodyPart = line.slice(0, tailIdx).trim();
         const tailPart = sm[1].trim();
         if (bodyPart.length > 0 && tailPart.length > 0) {
           return { bodyLine: bodyPart, trailingHeader: tailPart };
@@ -836,7 +847,18 @@
       return { bodyLine: line, trailingHeader: '' };
     }
 
-    function extractDateRangeFromLine(line, contextYear) {
+    function isStandaloneSectionHeader(line) {
+      const stripped = line.replace(/^[▪️■●◆▶•★☆※▶►▪▫\s]+/g, '').trim();
+      const hasRank = /(이병|일병|상병|병장|하사|중사|상사|원사|소위|중위|대위)/.test(stripped);
+      if (hasRank) return false;
+
+      // "12월 휴가", "▪️ 1월 외출 외박", "■ 2월 휴가", "외박, 외출" 등
+      const isMonthHeader = /^\d{1,2}\s*월\s*(휴가|연가|포상|위로|청원|외박|외출)/.test(stripped);
+      const isPureCategory = /^(외박\s*[,·•/\\s]*\s*외출|외출\s*[,·•/\\s]*\s*외박|외박|외출|휴가|연가|포상|위로|청원)$/.test(stripped);
+      return isMonthHeader || isPureCategory;
+    }
+
+    function extractDateRangeFromLine(line, contextYear, contextMonth1to12) {
       const separatedRegex = /(\d{1,2})[./-](\d{1,2})\s*(?:~|-|부터|\s+)\s*(\d{1,2})[./-](\d{1,2})/;
       const sepMatch = line.match(separatedRegex);
       if (sepMatch) {
@@ -845,7 +867,8 @@
           parseInt(sepMatch[2], 10),
           parseInt(sepMatch[3], 10),
           parseInt(sepMatch[4], 10),
-          contextYear
+          contextYear,
+          contextMonth1to12
         );
         if (range) {
           const label = line.replace(sepMatch[0], ' ').replace(/\s+/g, ' ').trim();
@@ -855,7 +878,7 @@
 
       const tokens = line.split(/\s+/);
       for (let i = 0; i < tokens.length; i++) {
-        const glued = extractGluedRange(tokens[i], contextYear);
+        const glued = extractGluedRange(tokens[i], contextYear, contextMonth1to12);
         if (glued) {
           const restTokens = tokens.filter((_, idx) => idx !== i);
           const label = restTokens.join(' ').trim();
@@ -868,7 +891,7 @@
       if (singleMatch) {
         const sM = parseInt(singleMatch[1], 10);
         const sD = parseInt(singleMatch[2], 10);
-        const range = buildRange(sM, sD, sM, sD, contextYear);
+        const range = buildRange(sM, sD, sM, sD, contextYear, contextMonth1to12);
         if (range) {
           const label = line.replace(singleMatch[0], ' ').replace(/\s+/g, ' ').trim();
           return { ...range, label };
@@ -878,9 +901,19 @@
       return null;
     }
 
+    function cleanPersonLabel(rawLabel) {
+      return rawLabel
+        .replace(/^[▪️■●◆▶•★☆※▶►▪▫,·•\s]+/g, '')
+        .replace(/^(휴가|연가|포상|위로|외박|외출)[,·•\s]*/g, '')
+        .replace(/(휴가|연가|포상|위로|외박|외출)$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim() || '인원 미상';
+    }
+
     function parseScheduleText(text) {
       const rawLines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       let currentCategory = 'LEAVE';
+      let contextMonth = now.getMonth() + 1;
       let pendingPerson = '';
       const results = [];
 
@@ -888,24 +921,18 @@
         const { bodyLine, trailingHeader } = splitTrailingCategoryHeader(rawLine);
         const line = bodyLine || rawLine;
 
-        const isHeaderOnly =
-          (!/\d/.test(line) || /^\d{1,2}월\s*(휴가|연가|포상|위로|청원|외박|외출)/.test(line)) &&
-          !/(이병|일병|상병|병장|하사|중사|상사|원사|소위|중위|대위)/.test(line) &&
-          detectCategoryFromHeader(line) !== null &&
-          extractDateRangeFromLine(line, currentYear) === null;
-
-        if (isHeaderOnly) {
+        if (isStandaloneSectionHeader(line)) {
           const nextCat = detectCategoryFromHeader(line);
           if (nextCat) currentCategory = nextCat;
+          const nextMonth = extractMonthFromHeader(line);
+          if (nextMonth) contextMonth = nextMonth;
           pendingPerson = '';
           continue;
         }
 
-        const parsed = extractDateRangeFromLine(line, currentYear);
+        const parsed = extractDateRangeFromLine(line, currentYear, contextMonth);
         if (parsed) {
-          const cleanLabel = (parsed.label || pendingPerson || '인원 미상')
-            .replace(/^(휴가|연가|포상|위로|외박|외출)[,·•\s]*/g, '')
-            .trim() || '인원 미상';
+          const cleanLabel = cleanPersonLabel(parsed.label || pendingPerson);
 
           results.push({
             category: currentCategory,
@@ -918,12 +945,16 @@
           if (trailingHeader) {
             const nextCat = detectCategoryFromHeader(trailingHeader);
             if (nextCat) currentCategory = nextCat;
+            const nextMonth = extractMonthFromHeader(trailingHeader);
+            if (nextMonth) contextMonth = nextMonth;
           }
         } else {
-          pendingPerson = line;
+          pendingPerson = cleanPersonLabel(line);
           if (trailingHeader) {
             const nextCat = detectCategoryFromHeader(trailingHeader);
             if (nextCat) currentCategory = nextCat;
+            const nextMonth = extractMonthFromHeader(trailingHeader);
+            if (nextMonth) contextMonth = nextMonth;
           }
         }
       }
@@ -994,16 +1025,51 @@
     }
 
     function loadSample() {
-      const sample = `12월 휴가
-이병 가나다 12/1~12/13
-일병 꽉휼테 12/212/13
-상병 테스트 12/7 12/13
-병장 해볼까 12/6-12/13
-상병 김도현 12/1012/18외박,외출
-병장 박지훈 12/2 ~ 12/3
-일병 최민재 12/12-12/13
-상병 정우진 12/13 12/14
-이병 한서준 12/20~12/21`;
+      const sample = `▪️ 1월 외출 외박
+일병 이거지
+1/2~1/3
+병장 정지정지
+1/2 ~ 1/3■ 12월 휴가
+병장 어레이
+12/7 ~ 12/15
+병장 크리스탈
+12/8 ~ 12/15
+일병 페이커
+12/14 ~ 12/17
+일병 김호후
+12/10 ~ 12/15
+상병 고요한
+12/16 ~ 12/20
+일병 꽥환률
+12/21 ~ 12/24
+병장 정지정지
+12/17 ~ 12/23
+일병 안녕하
+12/28 ~ 12/31
+일병 난데요
+12/29~ 1/1
+상병 박박밧
+12/31 ~ 1/4
+상병 으으윽
+12/31 ~ 1/6
+■ 1월 휴가
+병장 정지정지
+1/4 ~ 1/10
+일병 페이커
+1/11 ~ 1/12
+일병 조조연
+1/11 ~ 1/15
+상병 양띠세
+1/18 ~ 1/22
+일병 정진또
+1/18 ~ 1/22
+일병 코로나
+1/23 ~ 1/29
+상병 박박밯
+1/23 ~ 2/3
+■ 2월 휴가
+상병관등성
+2/1~2/5`;
       document.getElementById('rawInput').value = sample;
       handleInput();
     }
