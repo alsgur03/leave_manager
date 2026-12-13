@@ -293,7 +293,7 @@
       min-width: 0;
       aspect-ratio: 1 / 1.25;
       border-radius: 8px;
-      padding: 5px;
+      padding: 6px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -337,9 +337,9 @@
     }
 
     .day-status {
-      font-size: 9.5px;
+      font-size: 11px;
       font-weight: 700;
-      line-height: 1.15;
+      line-height: 1.1;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -371,7 +371,7 @@
       }
 
       .day-status {
-        font-size: 8.5px;
+        font-size: 10px;
       }
     }
 
@@ -668,8 +668,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v9';
-    const STORAGE_KEY_CONFIG = 'to_calc_config_v9';
+    const STORAGE_KEY_TEXT = 'to_calc_raw_text_v10';
+    const STORAGE_KEY_CONFIG = 'to_calc_config_v10';
 
     const now = new Date();
     let headcount = 20;
@@ -1166,7 +1166,7 @@
 
           const statusEl = document.createElement('div');
           statusEl.className = 'day-status';
-          statusEl.textContent = `${count}명 · ${isAvailable ? '가능' : '불가능'}`;
+          statusEl.textContent = `${count}명`;
           cell.appendChild(statusEl);
         }
 
